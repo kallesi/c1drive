@@ -2,6 +2,28 @@
 
 Offline landscape dashboard for a 2010 Citroën C1 1.0 12V five-door manual. Package `com.c1drive.dashboard`. Supports Android API 23 and newer on armeabi-v7a, arm64-v8a and x86_64. This is an independent diagnostic aid. Keep the factory instruments in view.
 
+[![Offline Home screen with a blue five-door Citroën C1, clock, CPLink and app shortcuts](docs/screenshots/launcher.png)](docs/screenshots/launcher.png)
+
+## Screenshots
+
+These 1024 × 600 Android emulator captures use simulated driving data. Select an image to open it at full size.
+
+| Live dashboard | Live graphs |
+| --- | --- |
+| [![Peugeot 107 dashboard with speed, gear, RPM and seven sensor readings](docs/screenshots/dashboard.png)](docs/screenshots/dashboard.png) | [![Engine speed plotted over the latest 120 samples](docs/screenshots/graphs.png)](docs/screenshots/graphs.png) |
+
+| Fault codes | Reading guide |
+| --- | --- |
+| [![Simulated overheating and stored code P0217](docs/screenshots/faults.png)](docs/screenshots/faults.png) | [![Coolant range highlighted alongside C1 handbook advice](docs/screenshots/guide.png)](docs/screenshots/guide.png) |
+
+| Vehicle settings | Custom paint |
+| --- | --- |
+| [![Adapter, vehicle profile, door count, accent and paint options](docs/screenshots/settings.png)](docs/screenshots/settings.png) | [![RGB sliders with a purple Toyota Aygo preview](docs/screenshots/color-picker.png)](docs/screenshots/color-picker.png) |
+
+| Primary shortcut | Floating gauge |
+| --- | --- |
+| [![Installed apps available to replace CPLink](docs/screenshots/shortcuts.png)](docs/screenshots/shortcuts.png) | [![Simulated speed, RPM and battery voltage over Android Calculator](docs/screenshots/floating.png)](docs/screenshots/floating.png) |
+
 ## Home without an adapter
 
 1. While parked, install the standalone APK from the file manager. Allow that installer if Android prompts. This release uses the project's development signing key for sideloading. Use your own release key before public distribution.
