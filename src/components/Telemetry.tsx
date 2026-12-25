@@ -1,5 +1,7 @@
 import React from 'react'
-import { View, Text } from 'react-native'
+import { ReadingGuide } from './ReadingGuide'
+import type { Metric } from '../utils/guide'
+import { View, Text, Pressable } from 'react-native'
 import { useLive, useSettings } from '../store'
 import { Icon, ui, useScale, muted, amber, green, red } from './ui'
 export const metrics = [
@@ -12,6 +14,7 @@ export const metrics = [
   ['long', 'Long fuel trim', '%', 25],
 ] as const
 export function Telemetry() {
+  const [detail, show] = React.useState<Metric>()
   const cyan = useSettings((x) => x.accent)
   const data = useLive((x) => x.data),
     s = useScale()
@@ -22,6 +25,7 @@ export function Telemetry() {
         { flex: 27, paddingHorizontal: 17 * s, paddingVertical: 5 * s },
       ]}
     >
+      {detail && <ReadingGuide metric={detail} close={() => show(undefined)} />}
       {metrics.map(([key, name, unit, max], i) => {
         const v = data[key],
           trim = i >= 5
@@ -44,7 +48,10 @@ export function Telemetry() {
                   ? amber
                   : cyan
         return (
-          <View
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={name + ' reading guide'}
+            onPress={() => show(key)}
             key={key}
             style={[
               ui.row,
@@ -106,7 +113,8 @@ export function Telemetry() {
               </Text>
               <Text style={{ color: muted, fontSize: 13 * s }}>{unit}</Text>
             </View>
-          </View>
+            <Text style={{ color: muted, fontSize: 19 * s }}>›</Text>
+          </Pressable>
         )
       })}
     </View>

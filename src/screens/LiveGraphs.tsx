@@ -4,7 +4,9 @@ import Svg, { Path, Defs, LinearGradient, Stop } from 'react-native-svg'
 import { useLive, useSettings } from '../store'
 import { ui, muted, Button, useScale } from '../components/ui'
 import { metrics } from '../components/Telemetry'
+import { ReadingGuide } from '../components/ReadingGuide'
 export function LiveGraphs() {
+  const [open, show] = useState(false)
   const cyan = useSettings((x) => x.accent)
   const history = useLive((x) => x.history),
     mph = useSettings((x) => x.mph),
@@ -38,7 +40,11 @@ export function LiveGraphs() {
   return (
     <View style={[ui.panel, ui.fill, { padding: 18 * s, gap: 12 * s }]}>
       <View style={[ui.between]}>
-        <Text style={ui.title}>{name}</Text>
+        {open && <ReadingGuide metric={key} close={() => show(false)} />}
+        <View style={[ui.row, { gap: 16 * s }]}>
+          <Text style={ui.title}>{name}</Text>
+          <Button label="Reading guide" active onPress={() => show(true)} />
+        </View>
         <Text style={[ui.number, { color: cyan, fontSize: 24 * s }]}>
           {current?.toFixed(selected >= 7 || key === 'volts' ? 1 : 0) ?? '–'}{' '}
           {unit}

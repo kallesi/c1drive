@@ -128,8 +128,15 @@ line("three", [(122, 245), (139, 363)], 10, 4, 4.2)
 
 
 # Profile-specific trim, upper grilles and badge silhouettes.
-def front(group, coords, c, x=421):
-    pts = np.array([[-x, y, z] for y, z in coords])
+faces = np.vstack([p[t] for p, n, t, c in parts["base"] if c in [2, 5]])
+faces = faces[faces[:, :, 0].max(axis=1) < -300][:, :, [1, 2, 0]]
+faces[:, :, 2] *= -1
+
+
+def front(group, coords, c):
+    pts = np.array(
+        [[-max(365, skin(y, z)) - (2.5 if c == 8 else 1.5), y, z] for y, z in coords]
+    )
     add(
         group,
         pts,
@@ -141,23 +148,41 @@ def front(group, coords, c, x=421):
 
 for group in ("Aygo", "107"):
     if group == "Aygo":
-        front(group, [(153, -85), (181, -108), (184, 108), (153, 85)], 5)
+        for z in range(-95, 95, 5):
+
+            def top(w):
+                return 166 - 8 * (w / 95) ** 2
+
+            front(group, [(153, z), (top(z), z), (top(z + 5), z + 5), (153, z + 5)], 5)
         for w, h in [(26, 17), (7, 16), (20, 7)]:
             for a in np.linspace(0, 2 * np.pi, 34):
                 front(
                     group,
                     [
-                        (177 + r * h * np.cos(k), r * w * np.sin(k))
+                        (196 + r * h * np.cos(k), r * w * np.sin(k))
                         for r, k in [(1, a), (1, a + 0.19), (0.8, a + 0.19), (0.8, a)]
                     ],
                     8,
-                    422,
                 )
     else:
-        front(group, [(89, -108), (176, -137), (177, 137), (89, 108)], 4, 426)
-        front(group, [(105, -109), (112, -110), (112, 110), (105, 109)], 8, 427)
-        front(group, [(175, 0), (192, -20), (213, -19), (213, 19), (192, 20)], 5, 417)
-        front(group, [(182, 0), (198, -10), (207, 9), (193, 7)], 8, 418)
+        # Follow the full curvature of the stock bumper with a slim bright lip.
+        for z in range(-145, 145, 5):
+
+            def bottom(w):
+                return 113 + 6 * (w / 145) ** 4
+
+            front(
+                group,
+                [
+                    (bottom(z), z),
+                    (bottom(z) + 5, z),
+                    (bottom(z + 5) + 5, z + 5),
+                    (bottom(z + 5), z + 5),
+                ],
+                8,
+            )
+        front(group, [(178, 0), (192, -18), (213, -17), (213, 17), (192, 18)], 5)
+        front(group, [(183, 0), (198, -10), (207, 9), (193, 7)], 8)
 
 
 def pack(arr, wheel):

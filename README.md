@@ -61,3 +61,17 @@ On the connected dashboard the Battery row shows the ELM327 supply voltage in vo
 ## Rendering quality
 
 **High resolution · 4× SSAA** is on by default. Android renders just the car surface at up to twice its displayed width and height, then a GPU shader averages four samples per pixel in linear light and converts back to sRGB. This is supersampling. The scale is limited to 2.2 million pixels and a 3072-pixel edge where possible, with a floor of native resolution. On slower hardware disable this setting to use native resolution or enable 2D Lite. No 3D frames are requested while parked with a stationary camera after the initial render. A lightweight SVG stands in while the first frame loads.
+
+## Offline reading guides
+
+While parked, tap a telemetry row or open Live Graphs → Reading guide. All nine sensor guides are available without an adapter. One range is highlighted for a current value. The simulator is marked SIM. The speed guide always uses the ECU's km/h scale.
+
+Source: [2010 Citroën C1 English owner's handbook](https://manual-directory.com/manual/2010-citroen-c1-owners-manual/) ([PDF](https://gimmemanuals.com/owners/2021/03/2010-citroen-c1-owners-manual.pdf)). References use the printed pages.
+
+- pp. 16–17 — manual reverse selection, speedometer and rev counter.
+- p. 19 and p. 70 — coolant warning, pressure and cool-down.
+- p. 20 — battery charge and emissions warning lamps.
+- p. 71 — battery checks and air filter service.
+- p. 86 — 998 cc engine output, torque and fuel.
+
+The text summarizes the handbook and includes a short quoted stop instruction from p. 19. Sensor ranges, voltage bands, fuel-trim interpretation and operating examples are diagnostic heuristics. They do not specify ECU fault thresholds or prove a malfunction. Follow the actual vehicle's warning lamps, handbook and professional advice. Aygo and 107 profiles identify the source as C1-specific.
