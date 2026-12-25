@@ -5,6 +5,7 @@ export type Mode = 'Simulator' | 'Classic' | 'BLE' | 'USB' | 'Offline'
 import type { Vehicle } from '../utils/car'
 const defaults = {
   high: true,
+  software: true,
   overlay: false,
   doors: 5 as 3 | 5,
   vehicle: 'C1' as Vehicle,

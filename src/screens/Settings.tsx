@@ -265,9 +265,15 @@ export function Settings() {
           <Switch value={lite} onValueChange={(lite) => save({ lite })} />
         </View>
         <View style={ui.between}>
+          <Text style={{ color: 'white' }}>Compatibility 3D · no OpenGL</Text>
+          <Switch value={settings.software} onValueChange={(software) => save({ software, lite: false })}/>
+        </View>
+        <Text style={{color: muted}}>Use compatibility mode if the car stays flat. Turn it off for animated wheels and GPU effects.</Text>
+        <View style={ui.between}>
           <Text style={{ color: 'white' }}>High resolution · 4× SSAA</Text>
           <Switch
-            value={settings.high}
+            disabled={settings.software}
+            value={settings.high && !settings.software}
             onValueChange={(high) => save({ high })}
           />
         </View>

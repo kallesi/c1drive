@@ -115,8 +115,8 @@ android {
         applicationId 'com.c1drive.dashboard'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
-        versionName "1.1.0"
+        versionCode 3
+        versionName "1.1.1"
     }
     signingConfigs {
         debug {
@@ -208,3 +208,11 @@ tasks.configureEach { task ->
         task.inputs.file(rootProject.file("../src/three/car.json"))
     }
 }
+
+// Share the exact same mesh with the CPU renderer.
+def carAssets = tasks.register("copyCarMesh", Copy) {
+    from("../../src/three/car.json")
+    into("$buildDir/generated/carAssets")
+}
+android.sourceSets.main.assets.srcDir(carAssets)
+preBuild.dependsOn(carAssets)

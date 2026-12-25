@@ -1,8 +1,16 @@
-# C1 Drive 1.1 • Android Home
+# C1 Drive 1.1.1 • Android Home
 
 Offline landscape dashboard for a 2010 Citroën C1 1.0 12V five-door manual. Package `com.c1drive.dashboard`. Supports Android API 23 and newer on armeabi-v7a, arm64-v8a and x86_64. This is an independent diagnostic aid. Keep the factory instruments in view.
 
 [![Offline Home screen with a blue five-door Citroën C1, clock, CPLink and app shortcuts](docs/screenshots/launcher.png)](docs/screenshots/launcher.png)
+
+## Compatibility 3D
+
+The default renderer in 1.1.1 works without OpenGL. If the car is flat after updating, press **View 3D** once. These captures show the offline launcher on an Android 9 emulator.
+
+| Reset | Top |
+| --- | --- |
+| ![Software-rendered C1](docs/screenshots/compatibility.png) | ![Overhead view](docs/screenshots/compatibility-top.png) |
 
 ## Screenshots
 
@@ -30,7 +38,7 @@ These 1024 × 600 Android emulator captures use simulated driving data. Select a
 2. Launch **C1 Drive** normally first. The clock, date, car and shortcuts work without internet, Bluetooth, USB or a paired ECU. The release manifest removes internet and network state permissions. External apps have their own permissions and connectivity requirements.
 3. In **Settings → Default Home app**, select C1 Drive. Alternatively open Android Settings → Apps → Default apps → Home app. Choose the original launcher there to undo the change. Some head-unit manufacturers lock this setting. On those systems C1 Drive can still open as an ordinary app.
 4. **Apps** searches installed Android launcher activities. Choose **Edit shortcuts** or hold a tile to assign a different app. The four defaults are system settings, clock, files and calculator where available. Empty slots show **Add app**. CPLink detects a matching installed activity. Hold the top-bar button or choose Apps → Edit shortcuts → Primary app to replace CPLink with any installed app. The button adopts its name and icon. Use Restore CPLink in the picker to reset. C1 Drive does not supply CarPlay software or licensing.
-5. Under Settings, choose the accent, body paint, clock format, 2D Lite mode, speed units, gear calibration and eco arrows. The panoramic dusk scene uses only local vectors. Drag the 3D car to orbit or select Side, Top, Chase or Reset. The 3D model is adapted from [3DDomino’s Citroen C1](ATTRIBUTION.md) under CC BY 4.0. If the graphics context fails to start the SVG view takes over.
+5. Under Settings, choose the accent, body paint, clock format, 2D Lite mode, speed units, gear calibration and eco arrows. The panoramic dusk scene uses only local vectors. Drag the 3D car to orbit or select Side, Top, Chase or Reset. The 3D model is adapted from [3DDomino’s Citroen C1](ATTRIBUTION.md) under CC BY 4.0. If the OpenGL view fails to start, the app switches to the software renderer.
 6. With live data the gauges and telemetry replace the clock and shortcut tiles. CPLink and the Apps menu stay available. Disconnect to return to the standalone Home layout.
 
 ## Vehicle profiles and colors
@@ -82,7 +90,9 @@ On the connected dashboard the Battery row shows the ELM327 supply voltage in vo
 
 ## Rendering quality
 
-**High resolution · 4× SSAA** is on by default. Android renders just the car surface at up to twice its displayed width and height, then a GPU shader averages four samples per pixel in linear light and converts back to sRGB. This is supersampling. The scale is limited to 2.2 million pixels and a 3072-pixel edge where possible, with a floor of native resolution. On slower hardware disable this setting to use native resolution or enable 2D Lite. No 3D frames are requested while parked with a stationary camera after the initial render. A lightweight SVG stands in while the first frame loads.
+**Compatibility 3D · no OpenGL** is the default in 1.1.1. If your previous installation saved 2D Lite, tap **View 3D** once. The native software renderer projects the same car mesh with a depth buffer, supports drag and all four presets, and redraws only when the view changes. Wheels are static and lighting is simplified in this mode. Turn compatibility off in Settings to use the accelerated renderer with animated wheels and lighting.
+
+**High resolution · 4× SSAA** is enabled by default for the accelerated renderer only. Android renders just the car surface at up to twice its displayed width and height, then a GPU shader averages four samples per pixel in linear light and converts back to sRGB. This is supersampling. The scale is limited to 2.2 million pixels and a 3072-pixel edge where possible, with a floor of native resolution. On slower hardware disable this setting to use native resolution or enable 2D Lite. No 3D frames are requested while parked with a stationary camera after the initial render. A lightweight SVG stands in while OpenGL starts.
 
 ## Offline reading guides
 

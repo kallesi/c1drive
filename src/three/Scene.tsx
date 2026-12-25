@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { View, PanResponder } from 'react-native'
+import { View, PanResponder, requireNativeComponent, ViewProps } from 'react-native'
 import {
   createRoot,
   extend,
@@ -14,6 +14,12 @@ import { body, rim, lenses } from './model'
 import { useLive, save, useSettings } from '../store'
 import { Button, ui, useScale, card } from '../components/ui'
 import { Lite } from './Lite'
+const SoftwareCar = requireNativeComponent<ViewProps & {pose:string}>('C1SoftwareCar')
+function Compatible({orbit}: {orbit:Orbit}) {
+  const {vehicle, doors, paint} = useSettings()
+  return <SoftwareCar pointerEvents="none" style={ui.fill}
+    pose={[orbit.yaw,orbit.pitch,vehicle,doors,paint].join(',')} />
+}
 const presets = {
   Side: [0, 0.034],
   Top: [0, 1.565],
@@ -155,7 +161,7 @@ class SafeGL extends React.Component<
     return { failed: true }
   }
   componentDidCatch() {
-    save({ lite: true })
+    save({ software: true })
   }
   render() {
     return this.state.failed ? (
@@ -168,6 +174,8 @@ class SafeGL extends React.Component<
 export function Scene({ color }: { color: string }) {
   const s = useScale(),
     [view, set] = useState('Reset')
+  const software = useSettings(x=>x.software)
+  const [,refresh] = useState(0)
   const orbit = useRef({ yaw: 0.535, pitch: 0.165 }).current
   const pan = useMemo(() => {
     let start = { ...orbit }
@@ -183,13 +191,14 @@ export function Scene({ color }: { color: string }) {
           0.06,
           Math.min(1.565, start.pitch + g.dy * 0.009),
         )
+        if (software) refresh(n=>n+1)
       },
     })
-  }, [orbit])
+  }, [orbit,software])
   return (
-    <SafeGL color={color}>
+    <SafeGL key={String(software)} color={color}>
       <View style={ui.fill} {...pan.panHandlers}>
-        <Studio orbit={orbit} color={color} />
+        {software ? <Compatible orbit={orbit}/> : <Studio orbit={orbit} color={color} />}
       </View>
       <View style={[ui.row, ui.center, { gap: 6 * s, paddingBottom: 13 * s }]}>
         {(Object.keys(presets) as (keyof typeof presets)[]).map((k) => (
@@ -231,8 +240,8 @@ function Studio({ orbit, color }: { orbit: Orbit; color: string }) {
   useEffect(() => {
     if (ready) return
     const expiry = setTimeout(() => {
-      if (!presented.current) save({ lite: true })
-    }, 65000)
+      if (!presented.current) save({ software: true })
+    }, 12000)
     return () => clearTimeout(expiry)
   }, [ready])
   useEffect(() => {
@@ -291,14 +300,14 @@ function Studio({ orbit, color }: { orbit: Orbit; color: string }) {
                 show(true)
               }
             } catch {
-              save({ lite: true })
+              save({ software: true })
             }
           }
         },
       })
       r.render(<World orbit={orbit} color={color} />)
     } catch {
-      save({ lite: true })
+      save({ software: true })
     }
   }
   return (

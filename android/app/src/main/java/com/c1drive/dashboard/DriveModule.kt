@@ -19,7 +19,7 @@ import java.util.concurrent.Executors
 
 class DrivePackage : ReactPackage {
   override fun createNativeModules(c: ReactApplicationContext) = listOf<NativeModule>(DriveModule(c))
-  override fun createViewManagers(c: ReactApplicationContext) = emptyList<ViewManager<*, *>>()
+  override fun createViewManagers(c: ReactApplicationContext) = listOf<ViewManager<*, *>>(CarViewManager())
 }
 
 class DriveModule(private val ctx: ReactApplicationContext) : ReactContextBaseJavaModule(ctx) {

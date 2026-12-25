@@ -3,7 +3,7 @@
     "name": "C1 Drive",
     "icon": "./assets/icon.png",
     "slug": "c1-drive",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "orientation": "landscape",
     "newArchEnabled": false,
     "androidStatusBar": {
@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "com.c1drive.dashboard",
-      "versionCode": 2,
+      "versionCode": 3,
       "blockedPermissions": [
         "android.permission.INTERNET",
         "android.permission.ACCESS_NETWORK_STATE"
