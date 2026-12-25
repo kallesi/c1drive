@@ -9,12 +9,14 @@ import { ui, Icon, bg, muted, useScale, red } from './src/components/ui'
 import { useSettings, useLive, restore } from './src/store'
 import { obd } from './src/services/obd2/OBD2Service'
 import { Panorama } from './src/components/Panorama'
+import { vehicles } from './src/utils/car'
 const screens = [Dashboard, LiveGraphs, FaultCodes, Settings]
 import { Clock, Dock } from './src/components/Launcher'
 export default function App() {
   const [tab, set] = useState(0),
     [ready, show] = useState(false),
     s = useScale()
+  const vehicle = useSettings((x) => x.vehicle)
   const Screen = screens[tab]
   const online = useLive((x) => x.online),
     accent = useSettings((x) => x.accent)
@@ -52,9 +54,13 @@ export default function App() {
         ]}
       >
         <View style={[ui.row, { gap: 11 * s }]}>
-          <Icon name="logo" color={accent} size={29 * s} />
-          <Text style={[ui.title, { fontSize: 19 * s, letterSpacing: 3 }]}>
-            CITROËN C1
+          <Icon
+            name={vehicle === 'C1' ? 'logo' : vehicle}
+            color={accent}
+            size={29 * s}
+          />
+          <Text style={[ui.title, { fontSize: 19 * s, letterSpacing: 2 }]}>
+            {vehicles[vehicle]}
           </Text>
         </View>
         <View style={[ui.row, { gap: 20 * s }]}>

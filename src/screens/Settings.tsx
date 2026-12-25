@@ -4,7 +4,23 @@ import { View, Text, ScrollView, Switch, Pressable } from 'react-native'
 import { save, useSettings, useLive, Mode } from '../store'
 import { ui, Button, useScale, cyan, muted, amber } from '../components/ui'
 import { obd } from '../services/obd2/OBD2Service'
+import { ColorPicker } from '../components/ColorPicker'
+import { NativeModules, AppState } from 'react-native'
 export function Settings() {
+  const requesting = React.useRef(false)
+  React.useEffect(() => {
+    async function check() {
+      const allowed = await NativeModules.Drive.canFloat()
+      if (!allowed && useSettings.getState().overlay) save({ overlay: false })
+      if (requesting.current && allowed) save({ overlay: true })
+      requesting.current = false
+    }
+    void check()
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void check()
+    })
+    return () => sub.remove()
+  }, [])
   const s = useScale(),
     settings = useSettings(),
     { mode, address, auto, lite, mph, eco, scale } = settings
@@ -138,21 +154,65 @@ export function Settings() {
           <Button label="Android settings" onPress={() => launch('settings')} />
         </View>
         <View style={ui.between}>
+          <Text style={{ color: 'white' }}>Floating gauge · primary app</Text>
+          <Switch
+            value={settings.overlay}
+            onValueChange={async (overlay) => {
+              if (!overlay || (await NativeModules.Drive.canFloat())) {
+                save({ overlay })
+                return
+              }
+              requesting.current = true
+              await launch('overlay')
+            }}
+          />
+        </View>
+        <Text style={ui.label}>
+          Allow display over other apps, then open CPLink or your chosen app
+          here. Drag to move. Tap × or return to C1 Drive to close.
+        </Text>
+        <View style={ui.between}>
           <Text style={{ color: 'white' }}>12-hour clock</Text>
           <Switch
             value={settings.hours12}
             onValueChange={(hours12) => save({ hours12 })}
           />
         </View>
+        <View style={ui.between}>
+          <Text style={{ color: 'white' }}>Vehicle</Text>
+          <View style={[ui.row, { gap: 6 * s }]}>
+            {(['C1', 'Aygo', '107'] as const).map((vehicle) => (
+              <Button
+                key={vehicle}
+                label={vehicle}
+                active={settings.vehicle === vehicle}
+                onPress={() => save({ vehicle })}
+              />
+            ))}
+          </View>
+        </View>
+        <View style={ui.between}>
+          <Text style={{ color: 'white' }}>Body style</Text>
+          <View style={[ui.row, { gap: 6 * s }]}>
+            {([3, 5] as const).map((doors) => (
+              <Button
+                key={doors}
+                active={settings.doors === doors}
+                label={doors + ' doors'}
+                onPress={() => save({ doors })}
+              />
+            ))}
+          </View>
+        </View>
         {(['accent', 'paint'] as const).map((field) => (
           <View key={field} style={ui.between}>
             <Text style={{ color: 'white' }}>
-              {field === 'accent' ? 'Accent' : 'C1 paint'}
+              {field === 'accent' ? 'Accent' : 'Body paint'}
             </Text>
             <View style={[ui.row, { gap: 7 * s }]}>
               {(field === 'accent'
                 ? ['#00D1FF', '#58E4AB', '#FFB94D', '#BE9AFF', '#FF7994']
-                : ['#83B6D7', '#E8EDF2', '#D83A43', '#343A46', '#296CC4']
+                : ['#2477CC', '#E8EDF2', '#D83A43', '#343A46', '#83B6D7']
               ).map((c) => (
                 <Pressable
                   accessibilityLabel={field + ' ' + c}
@@ -180,6 +240,7 @@ export function Settings() {
                   />
                 </Pressable>
               ))}
+              <ColorPicker field={field} />
             </View>
           </View>
         ))}
@@ -204,6 +265,13 @@ export function Settings() {
           <Switch value={lite} onValueChange={(lite) => save({ lite })} />
         </View>
         <View style={ui.between}>
+          <Text style={{ color: 'white' }}>High resolution · 4× SSAA</Text>
+          <Switch
+            value={settings.high}
+            onValueChange={(high) => save({ high })}
+          />
+        </View>
+        <View style={ui.between}>
           <Text style={{ color: 'white' }}>Eco shift arrows</Text>
           <Switch value={eco} onValueChange={(eco) => save({ eco })} />
         </View>
@@ -225,6 +293,12 @@ export function Settings() {
         <Text style={ui.label}>
           Gear is estimated. A disengaged clutch or coasting can give a false
           reading.
+        </Text>
+        <Text style={ui.label}>
+          3D model adapted from Citroen C1 by 3DDomino · Sketchfab · CC BY 4.0 ·
+          modified bodywork, materials and wheels. https://skfb.ly · Model
+          334053c217c749c2ab12f664050c9435 ·
+          creativecommons.org/licenses/by/4.0/
         </Text>
       </ScrollView>
     </View>

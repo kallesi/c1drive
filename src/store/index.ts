@@ -2,11 +2,16 @@ import { create } from 'zustand'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Data } from '../utils/pids'
 export type Mode = 'Simulator' | 'Classic' | 'BLE' | 'USB' | 'Offline'
+import type { Vehicle } from '../utils/car'
 const defaults = {
+  high: true,
+  overlay: false,
+  doors: 5 as 3 | 5,
+  vehicle: 'C1' as Vehicle,
   mode: 'Offline' as Mode,
   baud: 38400,
   accent: '#00D1FF',
-  paint: '#83B6D7',
+  paint: '#2477CC',
   hours12: false,
   shortcuts: ['', 'settings', 'clock', 'files', 'calculator'],
 

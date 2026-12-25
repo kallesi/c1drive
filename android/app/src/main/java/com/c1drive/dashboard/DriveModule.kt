@@ -62,7 +62,19 @@ class DriveModule(private val ctx: ReactApplicationContext) : ReactContextBaseJa
     }
   }
 
+  private val gauge = FloatingGauge(ctx) { emit("overlayPulse", null) }
+  private val lifecycle = object : LifecycleEventListener {
+    override fun onHostResume() = gauge.hide()
+    override fun onHostPause() {}
+    override fun onHostDestroy() = gauge.hide()
+  }
+
+  @ReactMethod fun canFloat(p: Promise) = p.resolve(Settings.canDrawOverlays(ctx))
+  @ReactMethod fun updateGauge(value: String, detail: String) {
+    ctx.runOnUiQueueThread { gauge.update(value, detail) }
+  }
   init {
+    ctx.addLifecycleEventListener(lifecycle)
     ContextCompat.registerReceiver(ctx, receiver, IntentFilter(permission).apply {
       addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
       addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
@@ -166,6 +178,8 @@ class DriveModule(private val ctx: ReactApplicationContext) : ReactContextBaseJa
   }
 
   override fun invalidate() {
+    ctx.removeLifecycleEventListener(lifecycle)
+    ctx.runOnUiQueueThread { gauge.hide() }
     ctx.unregisterReceiver(receiver)
     worker.execute { closePort() }
     apps.shutdown()
@@ -202,9 +216,10 @@ class DriveModule(private val ctx: ReactApplicationContext) : ReactContextBaseJa
     }
   }
 
-  @ReactMethod fun launch(key: String, p: Promise) {
+  @ReactMethod fun launch(key: String, floating: Boolean, accent: String, hours12: Boolean, p: Promise) {
     try {
       val intent = when(key) {
+        "overlay" -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName))
         "home" -> Intent(Settings.ACTION_HOME_SETTINGS)
         "settings" -> Intent(Settings.ACTION_SETTINGS)
         else -> {
@@ -214,6 +229,7 @@ class DriveModule(private val ctx: ReactApplicationContext) : ReactContextBaseJa
         }
       }
       ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      if (floating) ctx.runOnUiQueueThread { gauge.show(accent, hours12) }
       p.resolve(true)
     } catch (e: Exception) { p.reject("LAUNCH", e) }
   }

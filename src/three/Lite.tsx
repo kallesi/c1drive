@@ -11,18 +11,21 @@ import Svg, {
   RadialGradient,
 } from 'react-native-svg'
 import { View } from 'react-native'
-export function Lite({ color }: { color: string }) {
-  const paint = useSettings((x) => x.paint)
+export function Lite({ color, preview }: { color: string; preview?: string }) {
+  const five = useSettings((x) => x.doors === 5)
+  const stored = useSettings((x) => x.paint),
+    vehicle = useSettings((x) => x.vehicle),
+    paint = preview ?? stored
   return (
     <View style={{ flex: 1 }}>
       <Svg width="100%" height="100%" viewBox="0 0 400 270">
         <Defs>
           <LinearGradient id="metal" x1="0" x2="0" y1="0%" y2="100%">
             <Stop offset="0" stopColor="#edf8ff" />
-            <Stop offset="0.39" stopColor={paint} />
-            <Stop offset="0.46" stopColor="#cde3f7" />
-            <Stop offset="0.85" stopColor={paint} />
-            <Stop offset="1" stopColor="#244569" />
+            <Stop offset="0.36" stopColor={paint} />
+            <Stop offset="0.61" stopColor={paint} />
+            <Stop offset="0.86" stopColor="#101e36" />
+            <Stop offset="1" stopColor={paint} />
           </LinearGradient>
           <RadialGradient id="shine">
             <Stop offset="0" stopColor={color} stopOpacity="0.6" />
@@ -38,34 +41,94 @@ export function Lite({ color }: { color: string }) {
         ))}
         <Ellipse cx="200" cy="199" rx="200" ry="55" fill="url(#shine)" />
         <Ellipse cx="198" cy="197" rx="167" ry="14" fill="#060911" />
+        <Path d="M204 62L159 32" stroke="#1b2533" strokeWidth="1.5" />
         <Path
-          d="M37 178L40 119 57 77Q64 65 96 62Q168 52 218 69L284 118Q341 127 358 148L367 178L359 188H49Z"
+          d="M32 169L41 136Q45 101 70 72Q115 55 193 59Q237 60 290 107Q344 118 360 148L370 179Q371 188 357 188H46Q32 186 32 169Z"
           fill="url(#metal)"
         />
+        <Path d="M81 75L53 64L61 77L73 81" fill={paint} />
         <Path
-          d="M66 116L78 78Q123 60 207 75L267 123Z"
-          fill="#152437"
-          stroke="#435978"
+          d={
+            five
+              ? 'M163 68Q124 68 101 77Q91 81 100 96Q104 107 120 108L170 113Z'
+              : 'M147 69Q120 68 99 78Q88 83 105 102Q115 108 154 112Z'
+          }
+          fill="#192435"
+          stroke="#111927"
+          strokeWidth="2"
+        />
+        <Path
+          d={
+            five
+              ? 'M178 70Q212 67 258 96L276 122L178 114L172 78Q171 70 178 70Z'
+              : 'M155 69Q212 63 258 96L276 122L161 113Z'
+          }
+          fill="#50697d"
+          stroke="#172231"
+          strokeWidth="2.5"
+        />
+        <Path
+          d={
+            five
+              ? 'M78 77Q70 137 83 145M170 112L173 179M266 121L261 178H135'
+              : 'M157 111L154 179M266 121L261 178H154'
+          }
+          fill="none"
+          stroke="#142d47"
+        />
+        <Path
+          d="M119 148L258 154"
+          stroke="#171c26"
+          strokeLinecap="round"
           strokeWidth="4"
         />
+        <Path d="M310 118Q344 117 353 141Q330 139 310 118Z" fill="#f3faff" />
+        <Path d="M45 121L70 78L68 121Z" fill="#263241" />
+        {[96, 111].map((y) => (
+          <Circle
+            key={y}
+            cx={y === 96 ? 62 : 56}
+            cy={y}
+            r={y === 96 ? 5 : 7}
+            fill={vehicle === 'C1' ? '#dceaf5' : '#e83a3b'}
+            stroke="#677481"
+            strokeWidth="2"
+          />
+        ))}
+        {(five ? [94, 185] : [169]).map((x) => (
+          <Ellipse
+            key={x}
+            cx={x}
+            cy={x === 94 ? 122 : 128}
+            rx="7"
+            ry="4"
+            fill={paint}
+            stroke="#152336"
+            strokeWidth="1.6"
+          />
+        ))}
         <Path
-          d="M164 70L155 120M227 78L279 125"
-          stroke="#abcde6"
-          strokeWidth="6"
+          d={
+            vehicle === 'Aygo'
+              ? 'M351 158H364L367 179H356Z'
+              : vehicle === '107'
+                ? 'M343 149H360L367 179H353Z'
+                : 'M351 149H361L367 179H356Z'
+          }
+          fill="#141b25"
         />
-        <Path
-          d="M74 121L67 143L131 181H259L261 124M156 120L153 181"
-          fill="none"
-          stroke="#30455b"
+        <Ellipse
+          cx="251"
+          cy="111"
+          rx="9"
+          ry="7"
+          fill={paint}
+          stroke="#152336"
+          strokeWidth="2"
         />
-        <Path d="M110 135h17M168 135h17" stroke="#293e50" strokeWidth="4" />
-        <Path d="M315 132L329 151L359 154L344 140Z" fill="#ecffff" />
-        <Path d="M43 110L59 86L50 140H39Z" fill="#ef4444" />
-        <Path d="M353 164H364L367 179H346Z" fill="#141b25" />
-        <Ellipse cx="254" cy="121" rx="12" ry="7" fill="#456380" />
-        {[99, 301].map((x) => (
+        {[81, 316].map((x) => (
           <G key={x} transform={`translate(${x},178)`}>
-            <Circle r="34" fill="#101219" stroke="#527598" strokeWidth="3" />
+            <Circle r="32" fill="#101219" stroke={paint} strokeWidth="3" />
             <Circle r="21" fill="#222b37" stroke="#c3d6e1" strokeWidth="3" />
             {[0, 60, 120, 180, 240, 300].map((a) => (
               <Path

@@ -65,11 +65,21 @@ class Session {
   }
 }
 class OBD2Service {
+  private simEpoch = 0
+  private lastSpeed = 0
+  floatingData(): Data | undefined {
+    const live = useLive.getState()
+    if (!live.online) return
+    if (useSettings.getState().mode === 'Simulator')
+      return simulate((Date.now() - this.simEpoch) / 1000, live.hot)
+    return Date.now() - this.lastSpeed < 3000 ? live.data : undefined
+  }
   reconnect = true
   private waitForUnplug = false
   session?: Session
   timer?: ReturnType<typeof setTimeout>
   stop() {
+    this.lastSpeed = 0
     this.reconnect = false
     this.session?.close()
     this.session = undefined
@@ -89,6 +99,7 @@ class OBD2Service {
     if (mode === 'Simulator') {
       save({ mode })
       const start = Date.now()
+      this.simEpoch = start
       useLive.setState({ online: true, status: mode, codes: [] })
       const tick = () => {
         publish(simulate((Date.now() - start) / 1000, useLive.getState().hot))
@@ -154,6 +165,7 @@ class OBD2Service {
             data = { ...data, [key]: undefined }
           }
           if (cmd === '010D') {
+            this.lastSpeed = Date.now()
             misses = !value && data.rpm == null ? misses + 1 : 0
             if (misses >= 4) throw Error('No ECU response')
           }

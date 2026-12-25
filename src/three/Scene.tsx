@@ -8,40 +8,56 @@ import {
 } from '@react-three/fiber/native'
 import { GLView, ExpoWebGLRenderingContext } from 'expo-gl'
 import * as T from 'three'
-import { body, rim } from './packed'
+import { supersample } from './resolve'
+import { renderScale } from '../utils/resolution'
+import { body, rim, lenses } from './model'
 import { useLive, save, useSettings } from '../store'
 import { Button, ui, useScale, card } from '../components/ui'
 import { Lite } from './Lite'
 const presets = {
-  Side: [0, 0.11],
+  Side: [0, 0.034],
   Top: [0, 1.565],
   Chase: [-Math.PI / 2, 0.32],
-  Reset: [0.74, 0.19],
+  Reset: [0.535, 0.165],
 }
 type Orbit = { yaw: number; pitch: number }
 function World({ orbit, color }: { orbit: Orbit; color: string }) {
   const wheels = useRef<T.Group>(null),
     road = useRef<T.Group>(null)
   const paint = useSettings((x) => x.paint)
-  const shell = useMemo(() => body(parseInt(paint.slice(1), 16)), [paint])
+  const vehicle = useSettings((x) => x.vehicle)
+  const doors = useSettings((x) => x.doors)
+  const shell = useMemo(
+    () => body(parseInt(paint.slice(1), 16), vehicle, doors),
+    [paint, vehicle, doors],
+  )
+  const glass = useMemo(() => lenses(), [])
   const wheel = useMemo(() => rim(), [])
+  const pos = useRef({ ...orbit })
   const invalidate = useThree((x) => x.invalidate)
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>
+    let first = true
     const refresh = () => {
-      invalidate(1)
+      // Only submit frames for motion, camera easing or the initial draw.
+      const moving = !!useLive.getState().data.speed
+      const rotating =
+        Math.abs(pos.current.yaw - orbit.yaw) +
+          Math.abs(pos.current.pitch - orbit.pitch) >
+        0.0005
+      if (first || moving || rotating) invalidate(1)
+      first = false
       timer = setTimeout(refresh, 40)
     }
     refresh()
     return () => clearTimeout(timer)
-  }, [invalidate])
-  const pos = useRef({ ...orbit })
+  }, [invalidate, orbit, shell, color])
   useFrame(({ camera, size }, dt) => {
     const c = pos.current
     c.yaw += (orbit.yaw - c.yaw) * 0.19
     c.pitch += (orbit.pitch - c.pitch) * 0.19
     const distance =
-      7.2 * Math.max(0.68, size.height / size.width, Math.sin(c.pitch) * 0.98)
+      11.7 * Math.max(0.68, size.height / size.width, Math.sin(c.pitch) * 0.98)
     camera.position.set(
       distance * Math.sin(c.yaw) * Math.cos(c.pitch),
       0.69 + distance * Math.sin(c.pitch),
@@ -50,7 +66,7 @@ function World({ orbit, color }: { orbit: Orbit; color: string }) {
     camera.lookAt(0, 0.69, 0)
     const travel =
       (Math.min(dt, 0.1) * (useLive.getState().data.speed || 0)) / 3.6
-    wheels.current?.children.forEach((w) => (w.rotation.z -= travel / 0.296))
+    wheels.current?.children.forEach((w) => (w.rotation.z -= travel / 0.293))
     if (road.current)
       road.current.position.x = (road.current.position.x - travel * 0.17) % 1
   })
@@ -102,13 +118,24 @@ function World({ orbit, color }: { orbit: Orbit; color: string }) {
           shininess={22}
         />
       </mesh>
+      <mesh geometry={glass}>
+        <meshPhongMaterial
+          color="#dcefff"
+          transparent
+          opacity={0.29}
+          depthWrite={false}
+          specular="#ffffff"
+          shininess={52}
+          side={T.DoubleSide}
+        />
+      </mesh>
       <group ref={wheels}>
-        {[-1.154, 1.185].flatMap((x) =>
+        {[-1.317, 1.104].flatMap((x) =>
           [-1, 1].map((z) => (
             <mesh
               key={x + ',' + z}
-              position={[x, 0.3, 0.827 * z]}
-              scale={[1, 1, z]}
+              position={[x, 0.293, 0.697 * z]}
+              scale={[1.065, 1.065, z]}
               geometry={wheel}
             >
               <meshLambertMaterial side={T.DoubleSide} vertexColors />
@@ -116,16 +143,6 @@ function World({ orbit, color }: { orbit: Orbit; color: string }) {
           )),
         )}
       </group>
-      {[-1, 1].map((z) => (
-        <mesh
-          key={z}
-          position={[0.579, 0.904, z * 0.842]}
-          scale={[0.116, 0.065, 0.132]}
-        >
-          <sphereGeometry args={[1, 16, 10]} />
-          <meshLambertMaterial color={paint} />
-        </mesh>
-      ))}
     </>
   )
 }
@@ -151,7 +168,7 @@ class SafeGL extends React.Component<
 export function Scene({ color }: { color: string }) {
   const s = useScale(),
     [view, set] = useState('Reset')
-  const orbit = useRef({ yaw: 0.74, pitch: 0.19 }).current
+  const orbit = useRef({ yaw: 0.535, pitch: 0.165 }).current
   const pan = useMemo(() => {
     let start = { ...orbit }
     return PanResponder.create({
@@ -195,6 +212,9 @@ export function Scene({ color }: { color: string }) {
 // The SVG stays on screen until the first frame is presented.
 extend(T)
 function Studio({ orbit, color }: { orbit: Orbit; color: string }) {
+  const high = useSettings((x) => x.high)
+  const aa = useRef<ReturnType<typeof supersample>>()
+  const presented = useRef(false)
   const [ready, show] = useState(false)
   const root = useRef<ReturnType<typeof createRoot>>()
   const mounted = useRef(true)
@@ -202,13 +222,17 @@ function Studio({ orbit, color }: { orbit: Orbit; color: string }) {
     mounted.current = true
     return () => {
       mounted.current = false
+      aa.current?.dispose()
+      aa.current = undefined
       root.current?.unmount()
       root.current = undefined
     }
   }, [])
   useEffect(() => {
     if (ready) return
-    const expiry = setTimeout(() => save({ lite: true }), 30000)
+    const expiry = setTimeout(() => {
+      if (!presented.current) save({ lite: true })
+    }, 65000)
     return () => clearTimeout(expiry)
   }, [ready])
   useEffect(() => {
@@ -230,6 +254,8 @@ function Studio({ orbit, color }: { orbit: Orbit; color: string }) {
         removeEventListener: () => {},
         dispatchEvent: () => true,
       } as unknown as HTMLCanvasElement
+      aa.current?.dispose()
+      aa.current = undefined
       root.current?.unmount()
       const r = createRoot(canvas)
       root.current = r
@@ -238,17 +264,29 @@ function Studio({ orbit, color }: { orbit: Orbit; color: string }) {
         dpr: 1,
         frameloop: 'demand',
         gl: { alpha: true, antialias: false },
-        camera: { fov: 32, near: 0.1, far: 65 },
+        camera: { fov: 19, near: 0.1, far: 65 },
         onCreated(state) {
           state.gl.setClearColor(0, 0)
+          const factor = renderScale(width, height, high)
+          if (factor > 1)
+            aa.current = supersample(state.gl, width, height, factor)
           let first = true
           const draw = state.gl.render.bind(state.gl)
           state.gl.render = (scene, camera) => {
             if (!mounted.current) return
             try {
-              draw(scene, camera)
+              if (aa.current) {
+                try {
+                  aa.current.draw(scene, camera)
+                } catch {
+                  aa.current.dispose()
+                  aa.current = undefined
+                  draw(scene, camera)
+                }
+              } else draw(scene, camera)
               gl.endFrameEXP()
               if (first) {
+                presented.current = true
                 first = false
                 show(true)
               }

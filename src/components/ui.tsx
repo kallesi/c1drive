@@ -98,6 +98,9 @@ const paths = {
   intake: 'M2 8h10a3 3 0 1 0-3-3 M2 12h17a3 3 0 1 0-3-3 M3 16h10a3 3 0 1 1-3 3',
   short: 'M12 2Q5 11 5 15a7 7 0 1 0 14 0Q19 11 12 2z M9 16l2 2',
   long: 'M5 21V4h10v17 M3 21h14 M8 8h4 M15 12h2q2 0 2 3t3 0V8l-3-3',
+  Aygo: 'M1 12a11 7.5 0 1 0 22 0a11 7.5 0 1 0-22 0M9 12a3 7 0 1 0 6 0a3 7 0 1 0-6 0M4 8Q5 13 12 13T20 8',
+  '107':
+    'M4 4Q12 1 20 4L19 15Q17 19 12 22Q7 19 5 15ZM8 10L10 6H15L17 10L14 17L11 14L13 10Z',
   logo: 'M2 11L12 5l10 6M2 19l10-6 10 6',
 }
 export const Icon = React.memo(function Icon({

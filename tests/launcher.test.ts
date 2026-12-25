@@ -72,7 +72,7 @@ test('removed custom apps reopen the picker without launching CPLink', () => {
   })
 })
 
-test('C1 body stays in the five-door envelope and shares normals at the roof seam', () => {
+test('C1 body stays in the five-door envelope including the roof antenna', () => {
   const mesh = body()
   mesh.computeBoundingBox()
   const { min, max } = mesh.boundingBox!
@@ -85,33 +85,56 @@ test('C1 body stays in the five-door envelope and shares normals at the roof sea
       width = Math.max(width, 2 * Math.abs(positions.getZ(i)))
   }
   expect(Math.abs(width - 1.63)).toBeLessThan(0.03)
-  expect(Math.abs(max.y - 1.47)).toBeLessThan(0.03)
-  const p = mesh.getAttribute('position')
-  const normal = mesh.getAttribute('normal')
-  const seam = []
-  for (let i = 0; i < p.count; i++) {
-    if (Math.abs(p.getZ(i)) < 0.0001 && p.getY(i) > 1.42)
-      seam.push(normal.getZ(i))
-  }
-  expect(seam.length).toBeGreaterThan(10)
-  expect(seam.every((z) => Math.abs(z) < 0.001)).toBe(true)
+  expect(Math.abs(max.y - 1.67)).toBeLessThan(0.03)
 })
-import * as packed from '../src/three/packed'
-import { rim } from '../src/three/model'
-test('bundled mesh retains every triangle, normal and paint color', () => {
-  for (const [source, compressed] of [
-    [body(0xff0022), packed.body(0xff0022)],
-    [rim(), packed.rim()],
-  ]) {
-    const restored = compressed.toNonIndexed()
-    for (const key of ['position', 'normal', 'color']) {
-      const original = source.getAttribute(key).array
-      const copy = restored.getAttribute(key).array
-      expect(copy.length).toBe(original.length)
-      expect(copy.every((n, i) => n === original[i])).toBe(true)
+import { channels, legible, rgbHex } from '../src/utils/car'
+test.each(['#2477CC', '#000000', '#FFFFFF', '#C1249D'])(
+  'RGB slider roundtrip %s',
+  (hex) => expect(rgbHex(channels(hex))).toBe(hex),
+)
+test('accent guard and channel bounds', () => {
+  expect(legible('#090909')).toBe(false)
+  expect(legible('#00D1FF')).toBe(true)
+  expect(rgbHex([-1, 11.8, 266])).toBe('#000CFF')
+})
+test.each(['C1', 'Aygo', '107'] as const)(
+  'indexed %s model with three and five doors',
+  (vehicle) => {
+    const three = body(0x2477cc, vehicle, 3),
+      five = body(0x2477cc, vehicle, 5)
+    expect(five.index!.count).toBeGreaterThan(three.index!.count)
+    for (const mesh of [three, five]) {
+      expect(
+        mesh.index!.array.every((i) => i < mesh.getAttribute('position').count),
+      ).toBe(true)
+      expect(mesh.getAttribute('normal').array.every(Number.isFinite)).toBe(
+        true,
+      )
     }
-    expect(compressed.getAttribute('position').count).toBeLessThan(
-      source.getAttribute('position').count,
-    )
-  }
-})
+  },
+)
+import { gaugeText } from '../src/utils/gauge'
+const atNoon = new Date(2026, 1, 1, 12, 30)
+test('overlay shows a clock without the ECU', () =>
+  expect(gaugeText(atNoon, undefined, false, true, false)).toEqual([
+    '12:30 PM',
+    'OBD2 offline',
+  ]))
+test('overlay flags simulation and converts speed', () =>
+  expect(
+    gaugeText(atNoon, { speed: 100, rpm: 1860, volts: 14 }, true, false, true),
+  ).toEqual(['SIM  62 mph', '1860 rpm   ·   14.0 V']))
+test('overlay never defaults an absent PID to zero', () =>
+  expect(gaugeText(atNoon, { speed: 0 }, false, false, false)).toEqual([
+    '0 km/h',
+    '– rpm   ·   – V',
+  ]))
+import { renderScale } from '../src/utils/resolution'
+test('4 samples per pixel on a head unit', () =>
+  expect(renderScale(480, 327, true)).toBe(2))
+test('ultrawide GPU budget', () =>
+  expect(renderScale(2000, 900, true) ** 2 * 2000 * 900).toBeLessThanOrEqual(
+    2200001,
+  ))
+test('native-resolution performance option', () =>
+  expect(renderScale(480, 327, false)).toBe(1))

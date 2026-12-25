@@ -92,5 +92,5 @@ test.each([body, rim])('finite model buffers %p', (make) => {
     expect(Array.from(g.getAttribute(key).array).every(Number.isFinite)).toBe(
       true,
     )
-  expect(g.getAttribute('position').count % 3).toBe(0)
+  expect(g.index!.count % 3).toBe(0)
 })

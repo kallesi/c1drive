@@ -8,8 +8,20 @@ Offline landscape dashboard for a 2010 Citroën C1 1.0 12V five-door manual. Pac
 2. Launch **C1 Drive** normally first. The clock, date, car and shortcuts work without internet, Bluetooth, USB or a paired ECU. The release manifest removes internet and network state permissions. External apps have their own permissions and connectivity requirements.
 3. In **Settings → Default Home app**, select C1 Drive. Alternatively open Android Settings → Apps → Default apps → Home app. Choose the original launcher there to undo the change. Some head-unit manufacturers lock this setting. On those systems C1 Drive can still open as an ordinary app.
 4. **Apps** searches installed Android launcher activities. Choose **Edit shortcuts** or hold a tile to assign a different app. The four defaults are system settings, clock, files and calculator where available. Empty slots show **Add app**. CPLink detects a matching installed activity. Hold the top-bar button or choose Apps → Edit shortcuts → Primary app to replace CPLink with any installed app. The button adopts its name and icon. Use Restore CPLink in the picker to reset. C1 Drive does not supply CarPlay software or licensing.
-5. Under Settings, choose the accent, body paint, clock format, 2D Lite mode, speed units, gear calibration and eco arrows. The panoramic dusk scene uses only local vectors. Drag the 3D car to orbit or select Side, Top, Chase or Reset. The smooth C1 shell, window outlines, facelift lamps and alloy wheels are a hand-built approximation of the five-door model. If the graphics context fails to start the SVG view takes over.
+5. Under Settings, choose the accent, body paint, clock format, 2D Lite mode, speed units, gear calibration and eco arrows. The panoramic dusk scene uses only local vectors. Drag the 3D car to orbit or select Side, Top, Chase or Reset. The 3D model is adapted from [3DDomino’s Citroen C1](ATTRIBUTION.md) under CC BY 4.0. If the graphics context fails to start the SVG view takes over.
 6. With live data the gauges and telemetry replace the clock and shortcut tiles. CPLink and the Apps menu stay available. Disconnect to return to the standalone Home layout.
+
+## Vehicle profiles and colors
+
+Open **Settings → Home & display → Vehicle** for Citroën C1, Toyota Aygo or Peugeot 107. Select 3 doors or 5 doors under Body style. All three profiles represent first-generation 1.0 petrol manuals. The licensed three-door C1 base has additional side trim, rear door seams and handles for the five-door option. The Aygo and 107 are visual adaptations with different dashboard branding, front grilles and badge details. The profiles share the base shell, driving logic and saved calibration. Check tyre and gearbox calibration if moving between vehicles. These are stylized models, not manufacturer CAD data.
+
+The C1 starts in blue. Press a swatch for a preset or the **+** beside Body paint or Accent for the RGB mixer. The preview uses the lightweight illustration. Drag the three sliders and tap Apply. A dark accent can make text unreadable, so brighten it until Apply becomes available. Paint can use the full RGB range. Selections are local and shared across the three profiles.
+
+## Floating window
+
+While parked, enable **Settings → Floating gauge · primary app** and allow **Display over other apps** for C1 Drive. On some Android versions, select C1 Drive from the list first. Return to the app and launch the primary shortcut. No permissions for accessibility or app usage tracking are requested.
+
+The gauge shows speed, RPM and adapter voltage, with a SIM label when simulated. Offline it shows the local clock. Drag the readout to move it. Close with × or return to C1 Drive. The window follows the launcher session and may stay visible if you switch to another app without returning to C1 Drive. Opening CarPlay independently does not start it. The window is drawn on the Android host only. Android Go, protected screens, some CarPlay receivers and OEM firmware may suppress overlays or stop background diagnostics. The gauge hides stale readings if updates stop.
 
 ## Optional diagnostics
 
@@ -40,8 +52,12 @@ NODE_ENV=production ./gradlew assembleRelease --max-workers=4
 ```
 
 The output is `android/app/build/outputs/apk/release/app-release.apk`. Build from the checked-in bare project. Regenerating android with prebuild --clean deletes the custom Kotlin bridge. The first dependency download needs network access on the build machine, including JitPack for the USB driver. The development signing key is excluded from Git. A new clone uses its local Android debug key, so updates over a differently signed APK may require uninstalling the old version and resetting preferences. The model and Lite illustration are generated locally from geometry and SVG. No network service is needed to drive the dashboard.
-After changing model.ts, run `node scripts/bake.mjs` with Node 24 to regenerate the indexed mesh before testing and compiling.
+The indexed mesh is included. See [model attribution and conversion](ATTRIBUTION.md) to regenerate it.
 
 ## Battery display
 
 On the connected dashboard the Battery row shows the ELM327 supply voltage in volts to one decimal place. The bar spans 0–16 V. Amber highlights readings below 12 V or above 15 V. A running engine can show alternator output, and a dongle can introduce measurement error. This reading cannot establish battery health or a reliable state-of-charge percentage. The simulator generates example values.
+
+## Rendering quality
+
+**High resolution · 4× SSAA** is on by default. Android renders just the car surface at up to twice its displayed width and height, then a GPU shader averages four samples per pixel in linear light and converts back to sRGB. This is supersampling. The scale is limited to 2.2 million pixels and a 3072-pixel edge where possible, with a floor of native resolution. On slower hardware disable this setting to use native resolution or enable 2D Lite. No 3D frames are requested while parked with a stationary camera after the initial render. A lightweight SVG stands in while the first frame loads.

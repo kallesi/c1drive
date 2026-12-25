@@ -17,6 +17,7 @@ import { AppInfo, primaryShortcut, timeParts, defaultApp } from '../utils/apps'
 import { useSettings, save, useLive } from '../store'
 import { ui, Icon, muted, Button, useScale, bg, card } from './ui'
 import { obd } from '../services/obd2/OBD2Service'
+import { gaugeText } from '../utils/gauge'
 const drive = NativeModules.Drive
 const useApps = create(() => ({
   apps: [] as AppInfo[],
@@ -44,7 +45,9 @@ function menu(pick = -1) {
 }
 export async function launch(id: string) {
   try {
-    await drive.launch(id)
+    const { overlay, accent, hours12, shortcuts } = useSettings.getState()
+    const primary = primaryShortcut(shortcuts[0], useApps.getState().apps).app
+    await drive.launch(id, overlay && primary?.id === id, accent, hours12)
     close()
   } catch {
     Alert.alert(
@@ -240,6 +243,14 @@ export function Dock({ home }: { home: () => void }) {
   useEffect(() => search(''), [pick])
   useEffect(() => {
     void refresh()
+    const pulse = DeviceEventEmitter.addListener('overlayPulse', () => {
+      const { mph, hours12, mode } = useSettings.getState()
+      const sim = mode === 'Simulator'
+      const live = useLive.getState()
+      const readings = live.online ? obd.floatingData() : undefined
+      if (live.online && !readings) return
+      drive.updateGauge(...gaugeText(new Date(), readings, mph, hours12, sim))
+    })
     const probe = setInterval(() => {
       if (AppState.currentState === 'active') void obd.attached()
     }, 4000)
@@ -258,6 +269,7 @@ export function Dock({ home }: { home: () => void }) {
       }
     })
     return () => {
+      pulse.remove()
       clearInterval(probe)
       a.remove()
       u.remove()
