@@ -43,30 +43,41 @@ class CarView(context: android.content.Context) : View(context) {
     }
 
     private fun studio(state:Pose):Bitmap {
-        val suffix=if(state.doors=="5") "five" else "three"
-        val image=context.assets.open(state.model+suffix+".png").use {
-            android.graphics.BitmapFactory.decodeStream(it,null,android.graphics.BitmapFactory.Options().apply{inMutable=true})!!
+        val five = state.doors == "5"
+        val crop = StudioFrame.forCar(state.model, five)
+        // Decode one body style only. The C1 antenna and front tire overlap
+        // in height, so mask opposite ends of the narrow shared strip.
+        val image = context.assets.open(state.model + ".png").use {
+            @Suppress("DEPRECATION")
+            val decoder = android.graphics.BitmapRegionDecoder.newInstance(it, false)!!
+            try {
+                decoder.decodeRegion(Rect(0, crop.top, StudioFrame.WIDTH, crop.bottom),
+                    android.graphics.BitmapFactory.Options().apply {
+                        inBitmap = Bitmap.createBitmap(StudioFrame.WIDTH, crop.bottom - crop.top, Bitmap.Config.ARGB_8888)
+                    })!!.let { decoded ->
+                        if (decoded.isMutable) decoded else decoded.copy(Bitmap.Config.ARGB_8888, true)
+                    }
+            } finally { decoder.recycle() }
         }
-        if(state.paint==0xff328aff.toInt())return image
-        // Preserve neutral studio highlights. Only shift blue bodywork.
-        val line=IntArray(image.width)
-        val red=Color.red(state.paint)
-        val green=Color.green(state.paint)
-        val blue=Color.blue(state.paint)
-        for(row in 0 until image.height){
+        if (state.model == "C1") {
+            val x = if (five) 0 else StudioFrame.SPLIT_X
+            val w = if (five) StudioFrame.SPLIT_X else image.width - x
+            val h = StudioFrame.RIGHT_SEAM - StudioFrame.LEFT_SEAM
+            image.setPixels(IntArray(w*h), 0, w, x, StudioFrame.LEFT_SEAM - crop.top, w, h)
+        }
+        val palette = Illustration(state.paint)
+        val line = IntArray(image.width)
+        val belt = image.height * 45 / 100
+        for (row in 0 until image.height) {
             image.getPixels(line,0,line.size,0,row,line.size,1)
-            for(i in line.indices){
-                val rgb=line[i]
-                val b=Color.blue(rgb)
-                val r=Color.red(rgb)
-                val delta=b-r
-                if(delta<30 || b-Color.green(rgb)<12)continue
-                val strength=(delta-30).coerceIn(0,32)
-                val shifted=Color.rgb(r+delta*red/255,r+delta*green/255,r+delta*blue/255)
-                line[i]=(tint(rgb,shifted,strength/32f) and 0xffffff) or (rgb and -0x1000000)
+            for (i in line.indices) {
+                val upper = row < belt + (i-600)/14
+                line[i] = palette.shade(line[i],upper)
             }
             image.setPixels(line,0,line.size,0,row,line.size,1)
         }
+        // Generate a filtered half-size level for compact dashboards.
+        image.setHasMipMap(true)
         return image
     }
 
@@ -104,7 +115,7 @@ class CarView(context: android.content.Context) : View(context) {
             fun pool(x:Float,y:Float,r:Float,aspect:Float){
                 canvas.save()
                 canvas.translate(x,y)
-                canvas.rotate(8f)
+                canvas.rotate(5.5f)
                 canvas.scale(1f,aspect)
                 shadow.alpha=255
                 shadow.shader=RadialGradient(0f,0f,r,intArrayOf(0xff020409.toInt(),0xd3030710.toInt(),0),floatArrayOf(0f,.58f,1f),Shader.TileMode.CLAMP)
@@ -112,9 +123,18 @@ class CarView(context: android.content.Context) : View(context) {
                 canvas.restore()
             }
             if(pose?.yaw==.535f && pose?.pitch==.165f){
-                pool(width*.5f,dy+factor*414,440*factor,.22f)
-                pool(dx+135*factor,dy+404*factor,111*factor,.14f)
-                pool(dx+627*factor,dy+481*factor,135*factor,.14f)
+                val current = pose ?: return
+                val car = StudioFrame.forCar(current.model, current.doors == "5")
+                canvas.save()
+                canvas.translate(dx.toFloat(), dy.toFloat())
+                canvas.scale(factor, factor)
+                val centerY = (car.frontY + car.rearY) * .5f - 42f
+                pool(620f,centerY,614f,.215f)
+                pool(585f,centerY + 16f,516f,.14f)
+                pool(car.rearX.toFloat(),car.rearY - 5f,129f,.16f)
+                pool(745f,car.frontY - 6f,158f,.15f)
+                pool(1054f,car.farY - 6f,125f,.14f)
+                canvas.restore()
             }else pool(width*.5f,height*.5f+size*.17f,size*.49f,.2f)
         }
         canvas.drawBitmap(bitmap, null, Rect(dx,dy,width-dx,height-dy), filter)
@@ -224,7 +244,21 @@ private class Rasterizer(private val assets:AssetManager) {
             val distance=z[i]+u*(z[j]-z[i])+v*(z[k]-z[i])
             if (distance<=depth[p]) continue
             depth[p]=distance
-            pixels[p]=colors[i]
+            // Gouraud shading keeps highlights continuous across panel triangles.
+            val ci = colors[i]
+            val cj = colors[j]
+            val ck = colors[k]
+            if (ci == cj && ci == ck) {
+                pixels[p] = ci
+            } else {
+                val t = 1f-u-v
+                fun channel(shift: Int): Int {
+                    val value = t*((ci ushr shift) and 255) +
+                        u*((cj ushr shift) and 255) + v*((ck ushr shift) and 255)
+                    return (value+.5f).toInt() shl shift
+                }
+                pixels[p] = -0x1000000 or channel(16) or channel(8) or channel(0)
+            }
         }
     }
 }

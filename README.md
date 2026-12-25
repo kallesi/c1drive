@@ -1,14 +1,20 @@
-# C1 Drive 2.1
+# C1 Drive 2.1.1
 
 A native Kotlin home screen and OBD2 dashboard for Android 6+ head units. The launcher works offline with no adapter, account or Bluetooth connection. The app requests no internet permission.
 
-[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.1.0/C1-Drive-2.1.0.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.1.0)
+[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.1.1/C1-Drive-2.1.1.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.1.1)
 
 ![Citroën C1 offline home](docs/screenshots/native-home.png)
+
+The status strip is read-only so Android can use the top edge. Controls, Settings and Prefs are in the bottom dock. **Dark** is the default home layout. Select **Prefs → Home layout** for **Light** or **Wide**. In the split layouts, the right panel shows trip totals and three long-press shortcuts offline. Connecting OBD or starting the simulator replaces these with live readings. Other pages keep the dark theme.
 
 | GPS speed and road motion | Quick controls |
 | --- | --- |
 | ![Emulated GPS feed](docs/screenshots/gps-speed.png) | ![Quick controls](docs/screenshots/controls.png) |
+
+| Light home | Wide home |
+| --- | --- |
+| ![Light layout](docs/screenshots/light.png) | ![Wide layout](docs/screenshots/wide.png) |
 
 ## Speed and trips
 
@@ -16,20 +22,17 @@ Allow **precise location while using the app** to use the head unit’s GPS rece
 
 Tap the speed card or **Controls → Trip** for trip distance, moving time, moving average and top speed. Only totals are saved. Trip recording pauses when C1 Drive leaves the foreground. The simulator never contributes to the trip.
 
-**Preferences → Road motion → 5 speeds** opens a preview and lets you adjust the four changeover speeds. Defaults are 15, 35, 60 and 90 km/h. The road stops below 1 km/h, when data expires, and in manual camera views. **Reset** returns to the moving-road view. The animations range from 10 to about 24 frames per second. Turn road motion off for a static display.
+**Prefs → Road motion → 5 speeds** opens a preview and lets you adjust the four changeover speeds. Defaults are 15, 35, 60 and 90 km/h. The road stops below 1 km/h, when data expires, and in manual camera views. **Reset** returns to the moving-road view. The animations range from 10 to about 24 frames per second. Turn road motion off for a static display.
 
-| Five road speeds | Trip computer |
-| --- | --- |
-| ![Road preview](docs/screenshots/road-motion.png) | ![Trip with emulator GPS](docs/screenshots/trip.png) |
 
 Screenshots use a 1024 × 600 Android emulator and injected GPS readings.
 
 ## First drive
 
 1. While parked, connect the head unit to Wi-Fi or a phone hotspot. Download the APK in the head unit’s browser. Allow installation from that browser if Android asks, then turn the permission off again.
-2. Open C1 Drive and test **Settings** (Android) and **Preferences** (C1 Drive). Select **Preferences → Default launcher** if you want Home to open C1 Drive. Some factory units restrict this setting.
-3. **Preferences → Button style** selects CarPlay, Android Auto, App icon or Text only. Long-press the large dock key or use **Primary app** to choose its launch target independently. Automatic detection looks for CPLink by default and common compatible receivers in Android Auto mode. A compatible receiver app and hardware are required. Changing the label does not change the receiver’s protocol.
-4. In **Preferences**, choose the shortcut side, vehicle, door count and paint. **Time format → 12-hour · AM/PM** changes the home clock, status clock and floating clock. The backdrop and controls follow the paint unless you pick a separate theme color. Drag the vehicle to orbit or select a view. Fixed side mode locks the view.
+2. Open C1 Drive and test **Settings** (Android) and **Prefs** (C1 Drive). Select **Prefs → Default launcher** if you want Home to open C1 Drive. Some factory units restrict this setting.
+3. **Prefs → Button style** selects CarPlay, Android Auto, App icon or Text only. Long-press the large dock key or use **Primary app** to choose its launch target independently. Automatic detection looks for CPLink by default and common compatible receivers in Android Auto mode. A compatible receiver app and hardware are required. Changing the label does not change the receiver’s protocol.
+4. In **Prefs**, choose the shortcut side, vehicle, door count and paint. **Time format → 12-hour · AM/PM** changes the home clock, status clock and floating clock. The backdrop and controls follow the paint unless you pick a separate theme color. Drag the vehicle to orbit or select a view. Fixed side mode locks the view. Tap **Reset** to return to the illustration.
 5. The optional floating gauge needs Android's display-over-other-apps permission. It follows the primary shortcut until dismissed or you return home.
 
 ![C1 Drive Preferences](docs/screenshots/native-preferences.png)
@@ -42,7 +45,7 @@ Use the Music card for previous, play/pause and next. Tap its title to open your
 
 ## Diagnostics
 
-Tap the OBD status or **Controls → OBD** or **Preferences → OBD connection**. Simulator is explicitly labeled. Pair Classic adapters in Android Settings first. BLE scans nearby devices. USB requires host support and a compatible serial ELM327 adapter. Match the baud rate in Preferences. Adapter availability varies by head unit.
+Use **Controls → OBD** or **Prefs → OBD connection**. Simulator is explicitly labeled. Pair Classic adapters in Android Settings first. BLE scans nearby devices. USB requires host support and a compatible serial ELM327 adapter. Match the baud rate in Preferences. Adapter availability varies by head unit.
 
 Tap a reading for offline guidance referencing the 2010 C1 handbook. Gear and shift suggestions are estimates for the 1.0 manual. Battery shows adapter supply voltage, not a charge percentage. Live graphs retain up to 120 samples. Clearing codes resets readiness and freeze frames. Only clear with ignition on, engine off and vehicle stationary. Use the factory instruments and warning lamps.
 
@@ -57,6 +60,6 @@ cd native
 
 Output is `native/app/build/outputs/apk/release/app-release.apk`. Distribution builds use the existing development signing certificate for upgrade compatibility. A local build uses the local debug key unless you provide the original signing key. Keys are excluded from Git.
 
-The [native project](native/) runs without Node, Expo, Hermes or a game engine. It uses Android Views, Canvas and an on-demand CPU rasterizer with a single cached frame. The default view uses six locally rendered Blender studio images. Dragging or selecting other cameras switches to a simplified interactive mesh. Wheels are static. Only the road and scenery animate. Offline guides and vehicle data ship with the APK. The old TypeScript and Expo project is retained for reference and mesh regeneration. See [1.1.1](https://github.com/kallesi/c1drive/tree/v1.1.1) for the previous Android implementation.
+The [native project](native/) runs without Node, Expo, Hermes or a game engine. It uses Android Views, Canvas and an on-demand CPU rasterizer with a single cached frame. The default view uses six AI-generated vehicle illustrations stored locally. Tap **Reset** to return to the detailed view after rotating the car. Dragging or selecting other cameras switches to a simplified interactive mesh. Wheels are static. Only the road and scenery animate. Offline guides and vehicle data ship with the APK. The old TypeScript and Expo project is retained for reference and mesh regeneration. See [1.1.1](https://github.com/kallesi/c1drive/tree/v1.1.1) for the previous Android implementation.
 
 Independent project. See [model and trademark credits](ATTRIBUTION.md).

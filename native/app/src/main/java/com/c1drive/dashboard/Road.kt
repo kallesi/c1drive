@@ -7,7 +7,7 @@ import android.view.View
 import kotlin.math.*
 
 /** Scenery travels along the projected long axis of the car. */
-class Road(context:Context,val tone:Int,val motion:Motion):View(context){
+class Road(context:Context,val tone:Int,val motion:Motion,private val compact:Boolean=false,private val light:Boolean=false):View(context){
     private val pen=Paint(Paint.ANTI_ALIAS_FLAG)
     private var speed=0.0
     private var distance=0.0
@@ -30,6 +30,29 @@ class Road(context:Context,val tone:Int,val motion:Motion):View(context){
         val now=SystemClock.uptimeMillis()
         distance=(distance+(now-lastTime).coerceIn(0,120)*speed/3600)%360
         lastTime=now
+        if(compact){
+            c.scale(width/436f,height/192f)
+            c.rotate(5.5f,218f,147f)
+            pen.color=if(light)0xff4b6486.toInt() else white
+            for(row in 0..1){
+                val y=if(row==0)112f else 172f
+                val step=if(row==0)102f else 155f
+                val offset=(distance*step/9%step).toFloat()
+                for(i in 0..5){
+                    val x=i*step-offset
+                    pen.alpha=if(row==0)48 else 95
+                    c.drawRoundRect(x,y,x+step*.41f,y+3f,1f,1f,pen)
+                }
+            }
+            pen.alpha=42
+            for(i in 0 until (level-1)*3){
+                val x=(436-(distance*36+i*77)%500).toFloat()
+                val y=97f+i*47%82
+                c.drawLine(x,y,x+min(speed.toFloat(),85f),y,pen)
+            }
+            postInvalidateDelayed(delay)
+            return
+        }
         c.scale(width/1024f,height/600f)
         // Deepest plane, roadside markers and foreground all use the same odometer.
         pen.strokeWidth=2f

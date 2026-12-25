@@ -50,6 +50,14 @@ class Glyph(ctx:Context,val icon:String,val color:Int):View(ctx){
         fun box(x:Int,y:Int,w:Int,h:Int,r:Float=2f)=c.drawRoundRect(x.toFloat(),y.toFloat(),(x+w).toFloat(),(y+h).toFloat(),r,r,pen)
         fun ring(x:Int,y:Int,r:Float)=c.drawCircle(x.toFloat(),y.toFloat(),r,pen)
         when(icon){
+            "Controls" -> {box(2,4,20,7,3.5f);box(2,14,20,7,3.5f);ring(6,7,1f);ring(18,18,1f)}
+            "Camera" -> {box(2,6,20,15,3f);ring(12,13,4f);line(9,3,15,3)}
+            "Radio" -> {box(2,7,20,14,3f);line(4,7,18,2);ring(8,14,3f);line(14,12,18,12);line(14,16,18,16)}
+            "Phone" -> c.drawPath(Path().apply{
+                moveTo(4f,3f);lineTo(8f,3f);lineTo(10f,8f);lineTo(7f,10f)
+                quadTo(9f,15f,14f,17f);lineTo(16f,14f);lineTo(21f,16f)
+                lineTo(21f,20f);quadTo(6f,23f,3f,4f);close()
+            },pen)
             "Play" -> {
                 pen.style=Paint.Style.FILL
                 c.drawPath(Path().apply{moveTo(6f,3f);lineTo(21f,12f);lineTo(6f,21f);close()},pen)
