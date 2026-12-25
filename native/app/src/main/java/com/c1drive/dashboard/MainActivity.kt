@@ -1,0 +1,662 @@
+@file:Suppress("DEPRECATION","MissingPermission")
+package com.c1drive.dashboard
+
+import android.app.*
+import android.bluetooth.*
+import android.bluetooth.le.*
+import android.content.*
+import android.content.pm.PackageManager
+import android.database.sqlite.SQLiteDatabase
+import android.graphics.*
+import android.graphics.drawable.*
+import android.hardware.usb.UsbManager
+import android.net.Uri
+import android.os.*
+import android.provider.Settings
+import android.view.*
+import android.widget.*
+import android.util.TypedValue
+import com.hoho.android.usbserial.driver.UsbSerialProber
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.*
+import java.util.concurrent.Executors
+import kotlin.math.*
+
+class MainActivity:Activity(){
+    private val prefs by lazy { getSharedPreferences("drive2",MODE_PRIVATE) }
+    private fun get(k:String,d:String="")=prefs.getString(k,d)?:d
+    private fun put(k:String,v:String){prefs.edit().putString(k,v).apply()}
+    private fun on(k:String)=get(k)=="true"
+    private val paint get()=Color.parseColor(get("paint","#328AFF"))
+    private val tone get()=if(get("theme")=="")paint else Color.parseColor(get("theme"))
+    private val accent get()=tint(tone,white,.48f)
+    private val vehicle get()=get("vehicle","C1")
+    private val doors get()=get("doors","5")
+    private val handler=Handler(Looper.getMainLooper())
+    private lateinit var root:FrameLayout
+    private var sx=1f
+    private var sy=1f
+    private val scale get()=min(sx,sy)
+    private val left get()=84
+    private var badge:Bitmap?=null
+    private var badgeId=0
+    private fun emblem(id:Int):Bitmap{
+        if(badgeId!=id){
+            val original=BitmapFactory.decodeResource(resources,id)
+            val bounds=when(id){
+                R.drawable.toyota->Rect(74,44,566,382)
+                R.drawable.peugeot->Rect(184,40,430,292)
+                else->Rect(175,40,466,299)
+            }
+            val cropped=Bitmap.createBitmap(original,bounds.left,bounds.top,bounds.width(),bounds.height())
+            badge=Bitmap.createScaledBitmap(cropped,160,160*bounds.height()/bounds.width(),true)
+            badgeId=id
+        }
+        return badge!!
+    }
+    private var page="Drive"
+    private var yaw=.535f
+    private var pitch=.165f
+    private var preset="Reset"
+    private var mode="Offline"
+    private var status="Offline"
+    private var hot=false
+    private var codes:List<String>?=null
+    private var data=DoubleArray(9){Double.NaN}
+    private val history=ArrayDeque<DoubleArray>()
+    private var lastSample=0L
+    private var adapter:Adapter?=null
+    private val workers=Executors.newCachedThreadPool()
+    private val gauge by lazy { FloatingGauge(this){pulse()} }
+    private var visible=false
+    private var lastData=0L
+    private val updates=mutableListOf<()->Unit>()
+    private data class App(val name:String,val id:String)
+    private var apps=listOf<App>()
+    private val names=listOf("Speed","Engine speed","Coolant","Battery","Load","Throttle","Intake","Short trim","Long trim")
+    private val units get()=listOf(if(on("mph"))"mph" else "km/h","rpm","°C","V","%","%","°C","%","%")
+    private val live get()=mode!="Offline"
+    private fun value(i:Int):String{
+        val n=data[i]
+        if(!n.isFinite())return "—"
+        if(i==3)return "%.1f".format(Locale.US,n)
+        return (if(i==0 && on("mph"))n*.621371 else n).roundToInt().toString()
+    }
+    private fun migrate(){
+        if(prefs.contains("migrated"))return
+        runCatching {
+            val f=getDatabasePath("RKStorage")
+            if(f.exists())SQLiteDatabase.openDatabase(f.path,null,SQLiteDatabase.OPEN_READONLY).use { db ->
+                db.rawQuery("SELECT value FROM catalystLocalStorage WHERE key=?",arrayOf("c1-drive")).use {
+                    if(it.moveToFirst()){
+                        val j=JSONObject(it.getString(0))
+                        for(k in listOf("paint","vehicle","doors","hours12","scale","overlay","baud","mph","auto","address","mode","lite"))
+                            if(j.has(k))put(k,j.getString(k))
+                        if(!j.optBoolean("eco",true))put("noEco","true")
+                        val old=j.optJSONArray("shortcuts")
+                        for(i in 0..4)old?.optString(i)?.takeIf{it.contains('/')}?.let{v->put("app$i",v)}
+                    }
+                }
+            }
+        }
+        put("migrated","true")
+    }
+    override fun onCreate(state:Bundle?){
+        super.onCreate(state)
+        migrate()
+        root=FrameLayout(this)
+        setContentView(root)
+        root.addOnLayoutChangeListener { _,l,t,r,b,ol,ot,or,ob ->
+            if(r-l!=or-ol || b-t!=ob-ot){
+                sx=(r-l)/1024f;sy=(b-t)/600f
+                render()
+            }
+        }
+        if(on("auto") && get("mode") in listOf("BLE","USB","Classic") && get("address").isNotEmpty())
+            connect(get("mode"),get("address"))
+    }
+    override fun onWindowFocusChanged(focus:Boolean){
+        super.onWindowFocusChanged(focus)
+        if(focus)window.decorView.systemUiVisibility=5894
+    }
+    override fun onResume(){
+        super.onResume()
+        visible=true;gauge.hide()
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        handler.post(tick)
+        workers.execute{
+            val list=packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)
+                .filter{it.activityInfo.packageName!=packageName}.map{
+                    App(it.loadLabel(packageManager).toString(),ComponentName(it.activityInfo.packageName,it.activityInfo.name).flattenToString())
+                }.sortedBy{it.name.lowercase()}
+            runOnUiThread{if(apps!=list){apps=list;if(page!="Drive" || (0..3).any{get("app$it")!=""})render()}}
+        }
+    }
+    override fun onPause(){
+        visible=false
+        handler.removeCallbacks(tick)
+        super.onPause()
+    }
+    override fun onDestroy(){
+        scanStop?.invoke();usbReceiver?.let{unregisterReceiver(it)}
+        adapter?.let{a->workers.execute{a.close()}}
+        adapter=null
+        gauge.hide()
+        handler.removeCallbacksAndMessages(null)
+        workers.shutdown()
+        super.onDestroy()
+    }
+    override fun onNewIntent(intent:Intent){super.onNewIntent(intent);go("Drive")}
+    override fun onBackPressed(){if(page!="Drive")go("Drive") else if(!intent.hasCategory(Intent.CATEGORY_HOME))moveTaskToBack(true)}
+    private fun go(next:String){page=next;render()}
+    private fun toast(msg:String)=Toast.makeText(this,msg,Toast.LENGTH_SHORT).show()
+    private fun dp(n:Int)=(n*scale).roundToInt()
+    private fun box(fill:Int,r:Int=20,border:Int=0)=GradientDrawable().apply{
+        cornerRadius=r*scale;setColor(fill)
+        if(border!=0)setStroke(max(1,dp(1)),border)
+    }
+    private fun place(v:View,x:Int,y:Int,w:Int,h:Int){
+        root.addView(v,FrameLayout.LayoutParams((w*sx).roundToInt(),(h*sy).roundToInt()).apply{
+            leftMargin=(x*sx).roundToInt();topMargin=(y*sy).roundToInt()
+        })
+    }
+    private fun label(str:String,size:Int=16,col:Int=white,medium:Boolean=false)=TextView(this).apply{
+        text=str;setTextColor(col);gravity=Gravity.CENTER;includeFontPadding=false
+        setTextSize(TypedValue.COMPLEX_UNIT_PX,scale*size)
+        typeface=Typeface.create(if(medium)"sans-serif-medium" else "sans-serif",0)
+        isSingleLine=true;ellipsize=android.text.TextUtils.TruncateAt.END
+    }
+    private fun txt(str:String,x:Int,y:Int,w:Int,h:Int,size:Int,col:Int=white,medium:Boolean=false,align:Int=Gravity.LEFT):TextView{
+        val v=label(str,size,col,medium)
+        v.gravity=align or Gravity.CENTER_VERTICAL
+        place(v,x,y,w,h)
+        return v
+    }
+    private fun panel(x:Int,y:Int,w:Int,h:Int,c:Int=0xb0101c2a.toInt(),r:Int=22){
+        place(View(this).apply{background=box(c,r,0x24ffffff)},x,y,w,h)
+    }
+    private fun button(v:View,fill:Int=0,r:Int=18,act:()->Unit){
+        v.background=RippleDrawable(android.content.res.ColorStateList.valueOf(0x40ffffff),box(fill,r),box(white,r))
+        v.setOnClickListener{act()}
+    }
+    private fun appIcon(i:Int,default:String,fg:Int):View{
+        if(get("app$i").isNotEmpty()){
+            val component=ComponentName.unflattenFromString(get("app$i"))
+            if(component!=null){
+                val icon=runCatching{packageManager.getActivityIcon(component)}.getOrNull()
+                if(icon!=null)return ImageView(this).apply{setImageDrawable(icon)}
+            }
+        }
+        return Glyph(this,default,fg)
+    }
+    private fun headerControls(){
+        for((i,icon) in listOf("Settings","Preferences").withIndex()){
+            val control=LinearLayout(this).apply{
+                gravity=Gravity.CENTER
+                contentDescription=if(i==0)"Android Settings" else "C1 Drive Preferences"
+            }
+            control.addView(Glyph(this,icon,if(page==icon)accent else white),dp(28),dp(28))
+            if(i==1)control.addView(label("  Preferences",15,white,true))
+            button(control,if(page==icon)0x3affffff else 0x18ffffff,28){
+                if(i==0)open(Intent(Settings.ACTION_SETTINGS))
+                else go(if(page==icon)"Drive" else icon)
+            }
+            place(control,if(i==0)773 else 842,19,if(i==0)56 else 157,56)
+        }
+    }
+    private fun shortcut(i:Int):App?{
+        val id=get("app$i")
+        if(id!="")return apps.find{it.id==id || ComponentName.unflattenFromString(it.id)==ComponentName.unflattenFromString(id)}
+        val match=listOf("cplink","clock","files","calculator")[i]
+        return apps.firstOrNull{
+            val name=it.name.lowercase().replace(" ","")
+            name==match || (i==0 && name.startsWith("cplink")) || it.id.substringBefore('/').substringAfterLast('.').lowercase().let{p->
+                p.endsWith(match) || (i==2 && p=="documentsui") || (i==3 && p=="calculator2")
+            }
+        }
+    }
+    private fun open(intent:Intent):Boolean=try{startActivity(intent);true}catch(e:Exception){toast("App unavailable");false}
+    private fun startApp(a:App):Boolean{
+        val component=ComponentName.unflattenFromString(a.id)?:return false
+        return open(Intent.makeMainActivity(component))
+    }
+    private fun launch(i:Int){
+        val app=shortcut(i)?:return pick(i)
+        if(startApp(app) && i==0 && on("overlay"))gauge.show("#%06X".format(accent and 0xffffff),on("hours12"))
+    }
+    private fun choose(title:String,choices:List<String>,action:(Int)->Unit){
+        AlertDialog.Builder(this).setTitle(title).setItems(choices.toTypedArray()){_,n->action(n)}.setNegativeButton("Cancel",null).show()
+    }
+    private fun pick(i:Int){
+        choose(if(i==0)"Primary app" else "Shortcut $i",listOf("Restore default")+apps.map{it.name}){
+            put("app$i",apps.getOrNull(it-1)?.id?:"");render()
+        }
+    }
+    private fun dock(){
+        panel(12,494,1000,96,0xe50b1421.toInt(),29)
+        val right=on("right")
+        val key=LinearLayout(this).apply{gravity=Gravity.CENTER}
+        val title=if(get("app0").isBlank())"CarPlay" else shortcut(0)?.name?:"Choose app"
+        key.addView(appIcon(0,"CarPlay",night),dp(40),dp(40))
+        key.addView(label("  $title",21,night,true).apply{maxWidth=dp(139)})
+        button(key,accent,22){launch(0)}
+        key.background=RippleDrawable(android.content.res.ColorStateList.valueOf(0x66ffffff),
+            GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(tint(accent,white,.49f),accent)).apply{cornerRadius=22*scale},box(white,22))
+        key.setOnLongClickListener{pick(0);true}
+        place(key,if(right)800 else 22,503,202,78)
+        val origin=if(right)22 else 232
+        for((i,name) in listOf("Apps","Drive","Graphs","Faults").withIndex()){
+            val selected=page==name
+            val col=if(selected)accent else if(name=="Faults" && !codes.isNullOrEmpty())warning else white
+            val row=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER}
+            row.addView(Glyph(this,name,col),dp(30),dp(30))
+            row.addView(label(name,14,col,true).apply{setPadding(0,dp(6),0,0)})
+            button(row,if(selected)0x1dffffff else 0,20){go(name)}
+            place(row,origin+i*110,503,106,78)
+        }
+        panel(origin+444,517,1,50,0x33ffffff)
+        for(i in 1..3){
+            val a=shortcut(i)
+            val name=listOf("","Clock","Files","Calculator")[i]
+            val v=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER}
+            v.addView(appIcon(i,name,pale),dp(28),dp(28))
+            v.addView(label(a?.name?:name,14,pale).apply{setPadding(0,dp(8),0,0)})
+            button(v){launch(i)}
+            v.setOnLongClickListener{pick(i);true}
+            place(v,origin+452+(i-1)*106,503,104,78)
+        }
+    }
+    private fun render(){
+        if(root.width==0 || isDestroyed)return
+        updates.clear()
+        root.removeAllViews()
+        root.setBackgroundColor(night)
+        val x=left
+        if(page=="Drive")place(Studio(this,tone),0,0,1024,600)
+        else root.background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(tint(tone,night,.78f),night))
+        headerControls();dock()
+        val brand=when(vehicle){"107"->"PEUGEOT 107";"Aygo"->"TOYOTA AYGO";else->"CITROËN C1"}
+        val logo=when(vehicle){"107"->R.drawable.peugeot;"Aygo"->R.drawable.toyota;else->R.drawable.citroen}
+        place(ImageView(this).apply{setImageBitmap(emblem(logo));contentDescription=brand},28,17,71,60)
+        txt(if(page=="Drive")brand else page,115,17,285,60,22,white,true).letterSpacing=.07f
+        val compact=page=="Drive" && !live
+        val statusBar=txt("",if(compact)535 else 390,22,if(compact)215 else 365,50,15,pale,true,Gravity.CENTER)
+        button(statusBar,0,25){sources()}
+        updates.add{
+            val alert=when{
+                data[2]>100 -> "High coolant"
+                !codes.isNullOrEmpty() -> "Fault detected"
+                else -> ""
+            }
+            statusBar.text=listOfNotNull(if(page!="Drive" || live)clock() else null,if(live)mode else "OBD",if(live && status=="Demo")"" else status,alert).filter{it.isNotBlank()}.joinToString("   ·   ")
+            statusBar.setTextColor(if(alert!="")warning else if(live)accent else pale)
+        }
+        when(page){
+            "Drive"->dashboard()
+            "Graphs"->graphs()
+            "Faults"->faults()
+            "Preferences"->preferences()
+            "Apps"->drawer()
+        }
+        updates.forEach{it()}
+    }
+    private fun clock()=SimpleDateFormat(if(on("hours12"))"h:mm a" else "HH:mm",Locale.US).format(Date())
+    private fun dashboard(){
+        val x=left
+        if(!live){
+            val day=txt("",x-15,132,360,36,19,accent,true)
+            day.letterSpacing=.16f
+            val time=txt("",x-19,164,338,126,112)
+            time.typeface=Typeface.create("sans-serif-light",0)
+            time.letterSpacing=-.055f
+            val date=txt("",x-15,288,380,42,23)
+            updates.add{
+                day.text=SimpleDateFormat("EEEE",Locale.US).format(Date()).uppercase()
+                date.text=SimpleDateFormat("d MMMM yyyy",Locale.US).format(Date())
+                val shown=clock()
+                if(time.text.toString()!=shown){
+                    val suffix=shown.indexOf(' ')
+                    time.text=if(suffix<0)shown else android.text.SpannableString(shown).apply{
+                        setSpan(android.text.style.RelativeSizeSpan(.23f),suffix,length,33)
+                        setSpan(android.text.style.ForegroundColorSpan(accent),suffix,length,33)
+                        setSpan(android.text.style.StyleSpan(Typeface.BOLD),suffix,length,33)
+                    }
+                }
+            }
+            val connect=txt("Connect adapter",x-15,380,195,56,17,white,true,Gravity.CENTER)
+            button(connect,0x28ffffff,28){sources()}
+        }else{
+            val arc=Chart(this,accent).apply{rpm=true}
+            place(arc,x,116,282,133)
+            val speed=txt("",x,147,282,109,91,white,false,Gravity.CENTER)
+            val detail=txt("",x,256,282,41,20,pale,true,Gravity.CENTER)
+            val rpm=txt("",x,298,282,40,18,accent,true,Gravity.CENTER)
+            speed.setOnClickListener{guide(0)};rpm.setOnClickListener{guide(1)}
+            updates.add{
+                val g=if(data[0].isFinite() && data[1].isFinite())Engine.gear(data[0],data[1],get("scale","1").toDouble()) else "—"
+                speed.text=value(0)
+                detail.text=units[0]+"     ·     "+g+if(on("noEco") || g=="—")"" else Engine.shift(g,data[1])
+                rpm.text=value(1)+" rpm"
+                arc.values=listOf(if(data[1].isFinite())data[1] else 0.0);arc.invalidate()
+            }
+            panel(x,389,856,94)
+            for(i in 2..8){
+                val col=x+3+(i-2)*122
+                txt(names[i],col,396,120,31,15,pale,false,Gravity.CENTER)
+                val v=txt("",col,425,120,50,21,white,true,Gravity.CENTER)
+                button(v){guide(i)}
+                updates.add{
+                    v.text=value(i)+" "+units[i]
+                    v.setTextColor(if(i==2 && data[i]>100)warning else white)
+                }
+            }
+        }
+        val offset=if(live)307 else 326
+        val model=CarView(this)
+        fun pose(){model.request(Pose(yaw,pitch,vehicle,doors,paint))}
+        var px=0f;var py=0f
+        model.setOnTouchListener{_,event->
+            if(event.actionMasked==MotionEvent.ACTION_MOVE && !on("lite")){
+                yaw+=(event.x-px)*.011f/scale
+                pitch=(pitch+(event.y-py)*.008f/scale).coerceIn(.03f,1.565f)
+                pose()
+            }
+            px=event.x;py=event.y;true
+        }
+        place(model,x+offset,if(live)85 else 94,if(live)560 else 589,if(live)242 else 320)
+        if(on("lite"))model.request(Pose(0f,.035f,vehicle,doors,paint)) else pose()
+        val buttons=listOf("Side","Top","Chase","Reset")
+        val y=if(live)328 else 417
+        if(!on("lite")){
+            panel(x+offset+62,y,456,54,0x8807101d.toInt(),27)
+            val labels=mutableListOf<TextView>()
+            buttons.forEachIndexed{i,name->
+                val v=txt(name,x+offset+64+i*113,y+3,112,48,16,if(preset==name)accent else white,true,Gravity.CENTER)
+                labels.add(v)
+                button(v,0,24){
+                    yaw=listOf(0f,0f,-1.571f,.535f)[i];pitch=listOf(.035f,1.565f,.32f,.165f)[i]
+                    preset=name
+                    labels.forEachIndexed{k,l->l.setTextColor(if(k==i)accent else white)}
+                    pose()
+                }
+            }
+        }else button(txt("View 3D",x+offset+140,y,190,54,16,white,true,Gravity.CENTER),0x55162332,26){put("lite","false");render()}
+    }
+    private fun drawer(){
+        val grid=GridView(this).apply{
+            numColumns=6;verticalSpacing=dp(8);horizontalSpacing=dp(7)
+            adapter=object:BaseAdapter(){
+                override fun getCount()=apps.size
+                override fun getItem(i:Int)=apps[i]
+                override fun getItemId(i:Int)=i.toLong()
+                override fun getView(i:Int,old:View?,parent:ViewGroup):View{
+                    val a=apps[i]
+                    val row=(old as? LinearLayout)?:LinearLayout(this@MainActivity).apply{
+                        orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER
+                        layoutParams=AbsListView.LayoutParams(-1,(118*sy).toInt())
+                        background=box(0x15ffffff)
+                        addView(ImageView(context),dp(54),dp(54))
+                        addView(label("",15).apply{setPadding(dp(6),dp(8),dp(6),0)},-1,-2)
+                    }
+                    (row.getChildAt(0) as ImageView).setImageDrawable(runCatching{packageManager.getActivityIcon(ComponentName.unflattenFromString(a.id)!!)}.getOrNull())
+                    (row.getChildAt(1) as TextView).text=a.name
+                    return row
+                }
+            }
+            setOnItemClickListener{_,_,i,_->startApp(apps[i])}
+        }
+        place(grid,left,88,856,395)
+    }
+    private var scrollY=0
+    private fun preferences(){
+        val scroll=ScrollView(this)
+        val stack=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        scroll.addView(stack)
+        place(scroll,left,85,856,398)
+        scroll.setOnScrollChangeListener{_,_,y,_,_->scrollY=y}
+        val saved=scrollY
+        scroll.post{scroll.scrollTo(0,saved)}
+        fun row(title:String,options:List<String>,selected:Int=-1,colors:List<String>?=null,act:(Int)->Unit){
+            val bar=LinearLayout(this).apply{
+                gravity=Gravity.CENTER_VERTICAL;setPadding(dp(18),dp(6),dp(8),dp(6))
+                background=box(0x12ffffff,17)
+            }
+            val lp=LinearLayout.LayoutParams(-1,dp(65)).apply{bottomMargin=dp(7)}
+            stack.addView(bar,lp)
+            bar.addView(label(title,17,white,true).apply{gravity=Gravity.CENTER_VERTICAL},dp(213),-1)
+            options.forEachIndexed{i,name->
+                val active=i==selected
+                val fill=colors?.get(i)?.let{Color.parseColor(it)} ?: if(active)accent else 0x11ffffff
+                val v=label(if(colors!=null && active)"✓" else name,if(colors==null)15 else 23,
+                    if(colors!=null && (Color.red(fill)*3+Color.green(fill)*6+Color.blue(fill))>1600 || colors==null && active)night else white,true)
+                button(v,fill,13){act(i)}
+                bar.addView(v,LinearLayout.LayoutParams(0,-1,1f).apply{leftMargin=dp(6)})
+            }
+        }
+        fun toggle(title:String,key:String,choices:List<String> = listOf("Off","On")){
+            row(title,choices,if(on(key))1 else 0){put(key,(it==1).toString());render()}
+        }
+        val palette=listOf("#328AFF","#12B9BD","#29A56B","#B388FF","#E4464B","#F49B38","#EBEFF5","#555F73","#1D232D")
+        row("CarPlay position",listOf("Left","Right"),if(on("right"))1 else 0){put("right",(it==1).toString());render()}
+        toggle("Time format","hours12",listOf("24-hour","12-hour · AM/PM"))
+        row("Primary shortcut",listOf(shortcut(0)?.name?:"CarPlay · CPLink","Choose app")){pick(0)}
+        row("Vehicle",listOf("Citroën C1","Toyota Aygo","Peugeot 107"),listOf("C1","Aygo","107").indexOf(vehicle)){
+            put("vehicle",listOf("C1","Aygo","107")[it]);render()
+        }
+        row("Body style",listOf("3 doors","5 doors"),if(doors=="5")1 else 0){put("doors",if(it==1)"5" else "3");render()}
+        row("Paint",palette.map{""},palette.indexOf(get("paint","#328AFF")),palette){put("paint",palette[it]);render()}
+        row("Background",listOf("Match car","Independent"),if(get("theme")=="")0 else 1){
+            put("theme",if(it==0)"" else get("paint","#328AFF"));render()
+        }
+        row("Theme color",palette.map{""},palette.indexOf(get("theme")),palette){put("theme",palette[it]);render()}
+        row("OBD connection",listOf(mode,"Choose source")){sources()}
+        if(mode=="Simulator")run{
+            row("Overheat simulation",listOf("Off","On"),if(hot)1 else 0){hot=it==1;codes=if(hot)listOf("P0217") else emptyList();render()}
+        }
+        toggle("Auto-connect","auto")
+        val rates=listOf("9600","38400","57600","115200")
+        row("USB baud",rates,rates.indexOf(get("baud","38400"))){put("baud",rates[it]);render()}
+        toggle("Speed units","mph",listOf("km/h","mph"))
+        toggle("Vehicle view","lite",listOf("Interactive 3D","Fixed side"))
+        toggle("Shift hints","noEco",listOf("On","Off"))
+        val ratio=get("scale","1").toDouble()
+        row("Gear calibration",listOf("− 1%","Reset · ${(ratio*100).roundToInt()}%","+ 1%")){
+            put("scale",(if(it==1)1.0 else (ratio+(it-1)*.01).coerceIn(.75,1.25)).toString());render()
+        }
+        row("Floating gauge",listOf("Off","On"),if(on("overlay"))1 else 0){
+            put("overlay",(it==1).toString());render()
+            if(it==1 && !Settings.canDrawOverlays(this))open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")))
+        }
+        row("Dock apps",(1..3).map{shortcut(it)?.name?:"Slot $it"}){pick(it+1)}
+        row("Default launcher",listOf("Android Home settings")){open(Intent(Settings.ACTION_HOME_SETTINGS))}
+        row("C1 Drive   2.0.0",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
+    }
+    private fun info(title:String,message:String){
+        AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show()
+    }
+    private val guides by lazy{JSONObject(assets.open("guides.json").bufferedReader().use{it.readText()})}
+    private fun guide(i:Int){
+        val g=guides.getJSONObject(Engine.keys[i])
+        val bands=g.getJSONArray("bands")
+        val reading=(0 until bands.length()).map{bands.getJSONArray(it)}.firstOrNull{data[i]<it.getDouble(0)}
+        val advice=reading?.let{it.getString(1)+"\n"+it.getString(2)}?:"No current reading"
+        info(g.getString("title")+"   "+value(i)+" "+units[i],advice+"\n\n"+g.getString("note")+"\n\n2010 C1 handbook · pp. "+g.getString("pages")+"\n"+g.getString("book"))
+    }
+    private var graphIndex=0
+    private fun graphs(){
+        val x=left
+        val i=graphIndex
+        panel(x,87,856,395)
+        val chooser=txt(names[i]+"  ▾",x+16,100,228,55,18,white,true,Gravity.CENTER)
+        button(chooser,0x21ffffff){choose("Reading",names){graphIndex=it;render()}}
+        val v=txt("",x+262,100,300,55,24,accent,true)
+        button(txt("Reading guide",x+633,100,204,55,16,white,true,Gravity.CENTER),0x21ffffff){guide(i)}
+        val chart=Chart(this,accent)
+        place(chart,x+28,164,800,250)
+        val foot=txt("",x+25,419,800,51,16,pale)
+        updates.add{
+            v.text=value(i)+" "+units[i]
+            chart.values=history.map{if(i==0 && on("mph"))it[i]*.621371 else it[i]}
+            chart.signed=i>=7 || i==6 || i==2
+            chart.limit=listOf(150.0,7000.0,125.0,16.0,100.0,100.0,90.0,40.0,40.0)[i]
+            chart.invalidate()
+            foot.text=if(!live)"Choose a source to see live readings" else "Rolling history    ·    ${history.size} / 120 samples"
+        }
+        foot.setOnClickListener{sources()}
+    }
+    private fun faults(){
+        val x=left
+        panel(x,88,856,392)
+        val heading=txt("Stored diagnostic codes",x+22,103,480,53,22,white,true)
+        val output=label("",18,pale).apply{isSingleLine=false;gravity=Gravity.LEFT}
+        place(ScrollView(this).apply{addView(output)},x+22,174,807,212)
+        val dictionary=JSONObject(assets.open("dictionary.json").bufferedReader().use{it.readText()})
+        updates.add{
+            heading.text=if(mode=="Simulator")"Simulated codes" else "Stored diagnostic codes"
+            val message=codes?.joinToString("\n\n"){it+"     "+dictionary.optString(it,"See workshop documentation")}
+            output.text=when(message){null->"Run a scan with the ignition on.";""->"No stored codes reported.";else->message}
+        }
+        button(txt("Read codes",x+22,399,192,60,17,night,true,Gravity.CENTER),accent){
+            if(!live)sources() else if(mode=="Simulator"){codes=if(hot)listOf("P0217") else emptyList();render()}else adapter?.request="03"
+        }
+        button(txt("Clear codes",x+230,399,192,60,17,warning,true,Gravity.CENTER),0x24ff8266){
+            if(!live)return@button sources()
+            AlertDialog.Builder(this).setTitle("Clear stored codes?").setMessage("Park with ignition on and engine off. Clearing also resets freeze frames and emissions readiness. It does not repair faults.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Clear"){_,_->
+                    if(mode=="Simulator"){codes=emptyList();hot=false;render()}else adapter?.request="04"
+                }.show()
+        }
+    }
+    private var scanStop:(()->Unit)?=null
+    private var pendingMode=""
+    private var usbReceiver:BroadcastReceiver?=null
+    private fun sources(){
+        val choices=listOf("Offline","Simulator","USB","Classic","BLE")
+        choose("OBD source",choices){index->
+            val source=choices[index]
+            if(index<2)connect(source,"") else if(index==2)usbList() else radio(source)
+        }
+    }
+    private fun usbList(){
+        val manager=getSystemService(UsbManager::class.java)
+        val devices=UsbSerialProber.getDefaultProber().findAllDrivers(manager).map{it.device}
+        if(devices.isEmpty())return toast("No supported USB serial adapter")
+        fun key(d:android.hardware.usb.UsbDevice)="%04x:%04x".format(d.vendorId,d.productId)
+        choose("USB serial",devices.map{key(it)+"  "+it.deviceName}){i->
+            val d=devices[i]
+            val id=if(devices.count{key(it)==key(d)}>1)d.deviceName else key(d)
+            if(manager.hasPermission(d))connect("USB",id) else {
+                val action="$packageName.USB_ACCESS"
+                usbReceiver?.let{unregisterReceiver(it)}
+                val receiver=object:BroadcastReceiver(){
+                    override fun onReceive(c:Context,intent:Intent){
+                        unregisterReceiver(this);usbReceiver=null
+                        if(manager.hasPermission(d))connect("USB",id)else toast("USB permission denied")
+                    }
+                }
+                usbReceiver=receiver
+                if(Build.VERSION.SDK_INT>=33)registerReceiver(receiver,IntentFilter(action),RECEIVER_NOT_EXPORTED)
+                else registerReceiver(receiver,IntentFilter(action))
+                manager.requestPermission(d,PendingIntent.getBroadcast(this,d.deviceId,Intent(action).setPackage(packageName),PendingIntent.FLAG_IMMUTABLE))
+            }
+        }
+    }
+    private fun radio(source:String){
+        val required=if(Build.VERSION.SDK_INT>=31)arrayOf("android.permission.BLUETOOTH_CONNECT","android.permission.BLUETOOTH_SCAN")
+            else arrayOf("android.permission.ACCESS_FINE_LOCATION")
+        if(required.any{checkSelfPermission(it)!=PackageManager.PERMISSION_GRANTED}){
+            pendingMode=source;requestPermissions(required,42);return
+        }
+        val bt=BluetoothAdapter.getDefaultAdapter()
+        if(bt==null || !bt.isEnabled)return toast("Enable Bluetooth in Settings")
+        val found=linkedMapOf<String,String>()
+        fun show(){
+            if(found.isEmpty())toast("No devices found")
+            else choose("Choose adapter",found.map{it.value+"  "+it.key}){connect(source,found.keys.elementAt(it))}
+        }
+        if(source=="Classic"){
+            bt.bondedDevices.forEach{found[it.address]=it.name?:"Paired device"}
+            show()
+        }else{
+            val scanner=bt.bluetoothLeScanner?:return toast("BLE unavailable")
+            val cb=object:ScanCallback(){
+                override fun onScanResult(type:Int,result:ScanResult){found[result.device.address]=result.device.name?:"BLE"}
+            }
+            scanStop?.invoke()
+            val stop={runCatching{scanner.stopScan(cb)};Unit}
+            scanStop=stop;toast("Searching for BLE adapters…")
+            scanner.startScan(cb)
+            handler.postDelayed({if(scanStop===stop){stop();scanStop=null;if(visible)show()}},6000)
+        }
+    }
+    override fun onRequestPermissionsResult(code:Int,permissions:Array<out String>,results:IntArray){
+        super.onRequestPermissionsResult(code,permissions,results)
+        if(code==42 && results.isNotEmpty() && results.all{it==0})radio(pendingMode) else toast("Bluetooth permission needed")
+    }
+    private fun connect(source:String,id:String){
+        val previous=adapter
+        adapter=null
+        data.fill(Double.NaN);history.clear();codes=null;hot=false
+        mode=source
+        status=when(source){"Simulator"->"Demo";"Offline"->"Offline";else->"Connecting"}
+        if(!live)put("mode","Offline")
+        val next=if(source=="Offline" || source=="Simulator")null else Adapter(applicationContext)
+        adapter=next
+        if(visible){handler.removeCallbacks(tick);handler.post(tick)}
+        render()
+        workers.execute{
+            previous?.close()
+            if(next!=null)try{
+                next.run(source,id,get("baud","38400").toInt()){sample,trouble,note->
+                    runOnUiThread{
+                        if(adapter===next){
+                            if(status=="Connecting"){put("mode",source);put("address",id)}
+                            status=note.ifBlank{if(sample.all{it.isNaN()})"No ECU data" else "Live"}
+                            codes=trouble;publish(sample)
+                        }
+                    }
+                }
+            }catch(e:Exception){
+                runOnUiThread{
+                    if(adapter===next){
+                        adapter=null;mode="Offline";status="Disconnected"
+                        data.fill(Double.NaN);codes=null;render()
+                        toast(e.message?:"Connection lost")
+                    }
+                }
+            }finally{next.close()}
+        }
+    }
+    private fun publish(sample:DoubleArray){
+        data=sample
+        lastData=SystemClock.elapsedRealtime()
+        if(lastData-lastSample>=500){
+            if(history.size>=120)history.removeFirst()
+            history.addLast(sample.copyOf());lastSample=lastData
+        }
+        if(visible)updates.forEach{it()}
+    }
+    private fun pulse(){
+        if(mode=="Simulator")publish(Engine.simulate(SystemClock.elapsedRealtime()/1000.0,hot))
+        if(live && SystemClock.elapsedRealtime()-lastData<3000)
+            gauge.update(value(0)+" "+units[0],(if(mode=="Simulator")"Demo · " else "")+value(1)+" rpm   "+value(2)+" °C")
+    }
+    private val tick=object:Runnable{
+        override fun run(){
+            if(!visible)return
+            if(mode=="Simulator")pulse()
+            else if(!live)updates.forEach{it()}
+            else if(lastData>0 && SystemClock.elapsedRealtime()-lastData>3500 && data.any{it.isFinite()}){
+                data.fill(Double.NaN)
+                updates.forEach{it()}
+            }
+            val pause=when{
+                mode=="Simulator" -> 200L
+                live -> 1000L
+                else -> 60020L-System.currentTimeMillis()%60000L
+            }
+            handler.postDelayed(this,pause)
+        }
+    }
+}
