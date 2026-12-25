@@ -9,3 +9,9 @@ The source three-door GLB was obtained through [Objaverse](https://huggingface.c
 The Citroën, Peugeot and Toyota marks in the native launcher are historic emblems from Carlogos.org, shown without the accompanying wordmarks. See [Citroën 2009](https://www.carlogos.org/car-logos/citroen-logo-2009.png), [Peugeot 2010](https://www.carlogos.org/car-logos/peugeot-logo-2010.png) and [Toyota 2005](https://www.carlogos.org/car-logos/toyota-logo-2005.png). The marks belong to their respective owners. They identify the selected vehicle profile. This independent project is unaffiliated with the manufacturers.
 
 The Kotlin renderer reads compact mesh files from native/app/src/main/assets. To regenerate them from the attributed JSON above, run `python3 native/tools/pack.py`. The two sibling vehicles are adaptations of the C1 model.
+
+## 2.1 studio rendering and controls
+
+The six transparent studio views are rendered adaptations of the same CC BY 4.0 3DDomino mesh. From native/, use Blender 4.3 with NumPy and run `blender -b -t 3 -P tools/studio.py -- /path/to/source.glb`. The app changes the paint tone locally. Toyota and Peugeot profiles share the base C1 geometry and are approximations.
+
+The Android Auto glyph is from [Simple Icons 11.15.0](https://github.com/simple-icons/simple-icons/blob/11.15.0/icons/androidauto.svg). Android Auto and CarPlay are trademarks of Google and Apple respectively. The launcher provides shortcuts to third-party apps and is independent of those brands.

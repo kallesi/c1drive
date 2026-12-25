@@ -20,43 +20,21 @@ class Studio(ctx:Context,val tone:Int):View(ctx){
     override fun onDraw(canvas:Canvas){
         val w=width.toFloat()
         val h=height.toFloat()
-        val horizon=h*.545f
-        val sky=tint(tone,white,.34f)
-        val sea=tint(tone,night,.66f)
+        val sky=tint(tone,white,.25f)
         val clamp=Shader.TileMode.CLAMP
-        p.shader=LinearGradient(0f,0f,0f,h,intArrayOf(night,tint(tone,night,.65f),sky,tint(sky,white,.65f),sea,night,night),floatArrayOf(0f,.23f,.47f,.54f,.56f,.85f,1f),clamp)
+        p.shader=LinearGradient(0f,0f,0f,h,intArrayOf(night,tint(tone,night,.64f),
+            tint(sky,night,.18f),tint(sky,white,.36f),tint(sky,night,.57f),night),
+            floatArrayOf(0f,.26f,.423f,.448f,.46f,.81f),clamp)
         canvas.drawPaint(p)
-        p.shader=RadialGradient(.79f*w,.5f*h,.56f*h,intArrayOf(0xffffebce.toInt(),0x66ffdbc5,0x00ffd9c5),null,clamp)
+        p.shader=RadialGradient(.75f*w,.445f*h,.56f*h,intArrayOf(0xc0fff0db.toInt(),0x47cfebff,0x00ffffff),null,clamp)
         canvas.drawPaint(p)
-        p.shader=null
-        p.color=0xfffff2dc.toInt()
-        canvas.drawCircle(w*.79f,h*.458f,h*.045f,p)
-        for(i in 0..2){
-            val path=Path()
-            path.moveTo(0f,horizon)
-            for(j in 0..160){
-                val x=j/160f
-                val wave=.046*sin(21*x+i*2.7)+.018*sin(53*x+2*i)+.01*sin(130*x+i)+.005*sin(316*x)
-                val depth=.13-.035*i+wave+abs(.72-x)*.12
-                path.lineTo(x*w,horizon-h*max(.005,depth*(1-.85*exp(-120*(x-.79).pow(2)))).toFloat())
-            }
-            path.lineTo(w,horizon);path.close()
-            p.shader=LinearGradient(0f,h*.30f,0f,horizon,tint(sea,night,.45f),tint(sky,night,.24f+i*.29f),clamp)
-            canvas.drawPath(path,p)
-        }
-        p.shader=LinearGradient(0f,0f,w*.72f,0f,intArrayOf(0xf306101f.toInt(),0xb506101f.toInt(),0x0006101f),null,clamp)
+        p.shader=LinearGradient(0f,0f,.75f*w,0f,intArrayOf(0xff06101d.toInt(),0xe607101d.toInt(),0x0008101c),floatArrayOf(0f,.36f,1f),clamp)
         canvas.drawPaint(p)
         p.shader=null
+        p.color=0x1fffffff
         p.strokeWidth=1f
-        for(i in 1..16){
-            p.color=Color.argb(35-i*2,220,237,255)
-            val y=horizon+h*.001f*i*i
-            canvas.drawLine(0f,y,w,y,p)
-        }
-        p.color=0x13ffffff
-        for(i in -6..6)canvas.drawLine(.76f*w,horizon,w*(.76f+i*.37f),h,p)
-        p.shader=RadialGradient(.67f*w,.645f*h,.36f*w,Color.argb(87,Color.red(sky),Color.green(sky),Color.blue(sky)),0,clamp)
-        canvas.drawPaint(p)
+        for(i in 1..5)canvas.drawLine(.44f*w,h*(.45f+i*.001f),w,h*(.45f+i*.001f),p)
+
     }
 }
 
@@ -72,6 +50,16 @@ class Glyph(ctx:Context,val icon:String,val color:Int):View(ctx){
         fun box(x:Int,y:Int,w:Int,h:Int,r:Float=2f)=c.drawRoundRect(x.toFloat(),y.toFloat(),(x+w).toFloat(),(y+h).toFloat(),r,r,pen)
         fun ring(x:Int,y:Int,r:Float)=c.drawCircle(x.toFloat(),y.toFloat(),r,pen)
         when(icon){
+            "Play" -> {
+                pen.style=Paint.Style.FILL
+                c.drawPath(Path().apply{moveTo(6f,3f);lineTo(21f,12f);lineTo(6f,21f);close()},pen)
+            }
+            "Pause" -> {pen.strokeWidth=4f;line(8,5,8,19);line(16,5,16,19)}
+            "Next","Previous" -> {
+                if(icon=="Previous")c.rotate(180f,12f,12f)
+                line(19,5,19,19);pen.style=Paint.Style.FILL
+                c.drawPath(Path().apply{moveTo(4f,5f);lineTo(16f,12f);lineTo(4f,19f);close()},pen)
+            }
             "CarPlay" -> {
                 box(1,1,22,22,6f);ring(12,12,7.3f)
                 pen.style=Paint.Style.FILL

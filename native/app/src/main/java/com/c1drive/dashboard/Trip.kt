@@ -1,0 +1,47 @@
+package com.c1drive.dashboard
+
+/** Only totals are persisted. Samples use monotonic time and SI units. */
+class Trip(var meters:Double=0.0,var movingMs:Long=0,var peak:Double=0.0){
+    var speed=Double.NaN
+        private set
+    private var last=-1L
+    val average get()=if(movingMs>0)meters*1000/movingMs else 0.0
+
+    fun pause(){last=-1;speed=Double.NaN}
+    fun reset(){pause();meters=0.0;movingMs=0;peak=0.0}
+    fun expire(now:Long){if(now-last>4500)pause()}
+    fun sample(ms:Long,now:Long,mps:Double,accuracy:Float){
+        if(ms<=last || now-ms !in 0..4000 || !mps.isFinite() || mps !in 0.0..70.0 ||
+            accuracy !in 0f..35f)return
+        val current=if(mps<.9)0.0 else mps
+        val dt=ms-last
+        if(last>=0 && dt in 1..4500 && (speed>0 || current>0)){
+            meters+=(current+speed)*dt/2000
+            movingMs+=dt
+        }
+        speed=current
+        peak=maxOf(peak,current)
+        last=ms
+    }
+}
+
+fun speedKmh(obd:Double,age:Long,gps:Double):Double =
+    if(obd.isFinite() && age in 0..3000)obd else gps*3.6
+
+class Motion(val limits:List<Int> = listOf(15,35,60,90)){
+    init {
+        require(limits.size==4 && limits.first()>=5 && limits.last()<=180 &&
+            limits.zipWithNext().all{(a,b)->b-a>=5})
+    }
+    fun band(kmh:Double)=if(!kmh.isFinite() || kmh<1)0 else 1+limits.count{kmh>=it}
+    fun adjust(index:Int,delta:Int):Motion{
+        val low=if(index==0)5 else limits[index-1]+5
+        val high=if(index==3)180 else limits[index+1]-5
+        return Motion(limits.toMutableList().apply{this[index]=(this[index]+delta).coerceIn(low,high)})
+    }
+    fun preview(level:Int):Double=when(level){
+        1 -> limits.first()*.65
+        5 -> limits.last()+10.0
+        else -> (limits[level-2]+limits[level-1])*.5
+    }
+}

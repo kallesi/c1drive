@@ -42,6 +42,34 @@ class CarView(context: android.content.Context) : View(context) {
         render()
     }
 
+    private fun studio(state:Pose):Bitmap {
+        val suffix=if(state.doors=="5") "five" else "three"
+        val image=context.assets.open(state.model+suffix+".png").use {
+            android.graphics.BitmapFactory.decodeStream(it,null,android.graphics.BitmapFactory.Options().apply{inMutable=true})!!
+        }
+        if(state.paint==0xff328aff.toInt())return image
+        // Preserve neutral studio highlights. Only shift blue bodywork.
+        val line=IntArray(image.width)
+        val red=Color.red(state.paint)
+        val green=Color.green(state.paint)
+        val blue=Color.blue(state.paint)
+        for(row in 0 until image.height){
+            image.getPixels(line,0,line.size,0,row,line.size,1)
+            for(i in line.indices){
+                val rgb=line[i]
+                val b=Color.blue(rgb)
+                val r=Color.red(rgb)
+                val delta=b-r
+                if(delta<30 || b-Color.green(rgb)<12)continue
+                val strength=(delta-30).coerceIn(0,32)
+                val shifted=Color.rgb(r+delta*red/255,r+delta*green/255,r+delta*blue/255)
+                line[i]=(tint(rgb,shifted,strength/32f) and 0xffffff) or (rgb and -0x1000000)
+            }
+            image.setPixels(line,0,line.size,0,row,line.size,1)
+        }
+        return image
+    }
+
     private fun render() {
         val state = pose ?: return
         val w = width
@@ -51,9 +79,11 @@ class CarView(context: android.content.Context) : View(context) {
         cached?.takeIf{it.first==key}?.let{frame=it.second;invalidate();return}
         busy = true
         worker.execute {
-            val engine = renderer ?: Rasterizer(context.assets).also { renderer = it }
-            val scale = min(1.5f, 768f / max(w, h))
-            val image = engine.draw(state, max(1, (w*scale).toInt()), max(1, (h*scale).toInt()))
+            val image=if(state.yaw==.535f && state.pitch==.165f)studio(state) else {
+                val engine = renderer ?: Rasterizer(context.assets).also { renderer = it }
+                val scale = min(1.5f, 768f / max(w, h))
+                engine.draw(state,max(1,(w*scale).toInt()),max(1,(h*scale).toInt()))
+            }
             post {
                 busy = false
                 cached = key to image
@@ -67,16 +97,27 @@ class CarView(context: android.content.Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         val bitmap = frame ?: return
         val size = min(width.toFloat(), height*1.65f)
+        val factor=min(width.toFloat()/bitmap.width,height.toFloat()/bitmap.height)
+        val dx=((width-bitmap.width*factor)/2).roundToInt()
+        val dy=((height-bitmap.height*factor)/2).roundToInt()
         if ((pose?.pitch ?: 0f) < .45f) {
-            val y = height*.5f + size*.17f
-            canvas.save()
-            canvas.translate(width*.5f,y)
-            canvas.scale(1f,.19f)
-            shadow.shader=RadialGradient(0f,0f,size*.49f,intArrayOf(0xe0050911.toInt(),0x99050911.toInt(),0),floatArrayOf(0f,.65f,1f),Shader.TileMode.CLAMP)
-            canvas.drawCircle(0f,0f,size*.49f,shadow)
-            canvas.restore()
+            fun pool(x:Float,y:Float,r:Float,aspect:Float){
+                canvas.save()
+                canvas.translate(x,y)
+                canvas.rotate(8f)
+                canvas.scale(1f,aspect)
+                shadow.alpha=255
+                shadow.shader=RadialGradient(0f,0f,r,intArrayOf(0xff020409.toInt(),0xd3030710.toInt(),0),floatArrayOf(0f,.58f,1f),Shader.TileMode.CLAMP)
+                canvas.drawCircle(0f,0f,r,shadow)
+                canvas.restore()
+            }
+            if(pose?.yaw==.535f && pose?.pitch==.165f){
+                pool(width*.5f,dy+factor*414,440*factor,.22f)
+                pool(dx+135*factor,dy+404*factor,111*factor,.14f)
+                pool(dx+627*factor,dy+481*factor,135*factor,.14f)
+            }else pool(width*.5f,height*.5f+size*.17f,size*.49f,.2f)
         }
-        canvas.drawBitmap(bitmap, null, Rect(0,0,width,height), filter)
+        canvas.drawBitmap(bitmap, null, Rect(dx,dy,width-dx,height-dy), filter)
     }
 }
 
