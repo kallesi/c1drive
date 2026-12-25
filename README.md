@@ -1,14 +1,23 @@
-# C1 Drive
+# C1 Drive 1.1 • Android Home
 
 Offline landscape dashboard for a 2010 Citroën C1 1.0 12V five-door manual. Package `com.c1drive.dashboard`. Supports Android API 23 and newer on armeabi-v7a, arm64-v8a and x86_64. This is an independent diagnostic aid. Keep the factory instruments in view.
 
-## Install and connect
+## Home without an adapter
 
-1. While parked, copy the APK to the head unit. Allow installation from the file manager if prompted. Open the APK and install. The release variant includes the Hermes bundle and uses the Expo template's development signing key for sideloading. Use a private signing key before any public distribution.
-2. First launch starts Simulator. Try the camera buttons and drag to orbit. Tap 2D Lite to reduce GPU use. Under Fault Codes, simulate overheating and confirm P0217 appears. End the test before connecting.
-3. Fit the ELM327 to the diagnostic port, turn on the ignition and enable Bluetooth. For Classic, pair in Android settings first, then choose Settings → Classic → Paired devices. For BLE, choose Settings → BLE → Scan BLE. Select the adapter by name and address. Close other OBD apps. Grant Nearby devices on Android 12+ or Location on older systems. Android 6–11 can also require the system Location switch for BLE discovery.
-4. Check for the green OBD2 indicator. Enable Auto-connect to reconnect to the last successful hardware selection on startup. If disconnected, readings are blank. Some aftermarket head units expose Bluetooth only to their built-in phone app. These require Android-accessible RFCOMM or BLE support to work.
-5. Read stored emissions codes with Mode 03. Record the results before any reset. Mode 04 requires zero RPM and zero speed, ignition on, and explicit confirmation. It can reset readiness monitors and erase freeze-frame data. It does not repair the cause. The local dictionary is a subset of generic codes. ABS, airbag and manufacturer-specific modules are outside scope.
+1. While parked, install the standalone APK from the file manager. Allow that installer if Android prompts. This release uses the project's development signing key for sideloading. Use your own release key before public distribution.
+2. Launch **C1 Drive** normally first. The clock, date, car and shortcuts work without internet, Bluetooth, USB or a paired ECU. The release manifest removes internet and network state permissions. External apps have their own permissions and connectivity requirements.
+3. In **Settings → Default Home app**, select C1 Drive. Alternatively open Android Settings → Apps → Default apps → Home app. Choose the original launcher there to undo the change. Some head-unit manufacturers lock this setting. On those systems C1 Drive can still open as an ordinary app.
+4. **Apps** searches installed Android launcher activities. Choose **Edit shortcuts** or hold a tile to assign a different app. The four defaults are system settings, clock, files and calculator where available. Empty slots show **Add app**. CPLink detects a matching installed activity. Tap the button to choose an app if missing, or hold it to override. C1 Drive does not supply CarPlay software or licensing.
+5. Under Settings, choose the accent, body paint, clock format, 2D Lite mode, speed units, gear calibration and eco arrows. Drag the 3D car to orbit or select a camera preset. If the graphics context fails to start the SVG view takes over.
+6. With live data the gauges and telemetry replace the clock and shortcut tiles. CPLink and the Apps menu stay available. Disconnect to return to the standalone Home layout.
+
+## Optional diagnostics
+
+- **USB** — Use a USB host or OTG port and a USB serial ELM327. In Settings choose USB → Detect and select the adapter. Grant Android USB access. The default is 38400 baud, 8N1. If initialization times out, check the vendor's setting and try 9600, 57600 or 115200. The app uses the first port of a driver recognized by [usb-serial-for-android 3.9.0](https://github.com/mik3y/usb-serial-for-android/tree/3.9.0), including CH340, FTDI, CP210x and PL2303 families. A generic USB cable alone cannot communicate with the ECU.
+- **Auto-connect** reconnects the saved adapter on launch. USB also detects reattachment. Android may ask for permission again. With multiple identical devices, unplug the others or manually reselect after reconnecting. USB identity uses vendor and product ID, with a temporary device ID for duplicates.
+- **Classic** — Pair the Bluetooth ELM327 in system settings, then choose Classic → Paired. **BLE** — choose BLE → Scan. Grant Nearby devices on Android 12+ or Location on earlier versions. Older Android builds may require the Location switch for scanning. Only the Bluetooth modes request these permissions.
+- **Simulator** — explicitly select this mode to try the gauges and graphs. Trigger overheating and P0217 from Fault Codes. Simulator data does not resume automatically at startup.
+- **Fault codes** — Mode 03 reads stored emissions codes. Record them before resetting. Mode 04 requires zero RPM and zero speed, ignition on and confirmation. It can reset readiness monitors and erase freeze-frame data. It does not repair the cause. The local dictionary is a subset of generic codes. ABS, airbag and manufacturer-specific modules are outside scope.
 
 ## Interpreting readings
 
@@ -19,16 +28,15 @@ Offline landscape dashboard for a 2010 Citroën C1 1.0 12V five-door manual. Pac
 
 ## Rebuild
 
-Use JDK 17, Android SDK 34, Build Tools 34.0.0, NDK 26.1.10909125 and CMake 3.22.1. Set ANDROID_HOME and JAVA_HOME. Node 24 was used for this build. The checked-in Android tree was generated with Expo SDK 51. Keep this tree to retain the native keep-awake flag, ABI selection and manifest edits. Expo Go does not include these native Bluetooth drivers.
+Use JDK 17, Android SDK 34, Build Tools 34.0.0, NDK 26.1.10909125 and CMake 3.22.1. Set ANDROID_HOME and JAVA_HOME. Node 24 was used for this build. The checked-in Android tree was generated with Expo SDK 51. Keep the included Android tree for the Home and USB native modules, permissions, activity overrides, ABI selection and keep-awake flag. Expo Go does not include these native Bluetooth drivers.
 
 ```sh
 npm ci
 npm test
 npx tsc --noEmit
 npm ls --all
-npx expo prebuild --platform android --no-install
 cd android
 NODE_ENV=production ./gradlew assembleRelease --max-workers=4
 ```
 
-The output is `android/app/build/outputs/apk/release/app-release.apk`. Avoid prebuild --clean unless reapplying the native changes. The model and Lite illustration are generated locally from geometry and SVG. No network service is needed to drive the dashboard.
+The output is `android/app/build/outputs/apk/release/app-release.apk`. Build from the checked-in bare project. Regenerating android with prebuild --clean deletes the custom Kotlin bridge. The first dependency download needs network access on the build machine, including JitPack for the USB driver. The development signing key is excluded from Git. A new clone uses its local Android debug key, so updates over a differently signed APK may require uninstalling the old version and resetting preferences. The model and Lite illustration are generated locally from geometry and SVG. No network service is needed to drive the dashboard.

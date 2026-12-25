@@ -1,3 +1,4 @@
+import { useSettings } from '../store'
 import React from 'react'
 import Svg, {
   Path,
@@ -11,15 +12,16 @@ import Svg, {
 } from 'react-native-svg'
 import { View } from 'react-native'
 export function Lite({ color }: { color: string }) {
+  const paint = useSettings((x) => x.paint)
   return (
     <View style={{ flex: 1 }}>
       <Svg width="100%" height="100%" viewBox="0 0 400 270">
         <Defs>
           <LinearGradient id="metal" x1="0" x2="0" y1="0%" y2="100%">
             <Stop offset="0" stopColor="#edf8ff" />
-            <Stop offset="0.39" stopColor="#78a8c9" />
+            <Stop offset="0.39" stopColor={paint} />
             <Stop offset="0.46" stopColor="#cde3f7" />
-            <Stop offset="0.85" stopColor="#44769a" />
+            <Stop offset="0.85" stopColor={paint} />
             <Stop offset="1" stopColor="#244569" />
           </LinearGradient>
           <RadialGradient id="shine">

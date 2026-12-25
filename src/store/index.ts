@@ -1,9 +1,15 @@
 import { create } from 'zustand'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Data } from '../utils/pids'
-export type Mode = 'Simulator' | 'Classic' | 'BLE'
+export type Mode = 'Simulator' | 'Classic' | 'BLE' | 'USB' | 'Offline'
 const defaults = {
-  mode: 'Simulator' as Mode,
+  mode: 'Offline' as Mode,
+  baud: 38400,
+  accent: '#00D1FF',
+  paint: '#83B6D7',
+  hours12: false,
+  shortcuts: ['', 'settings', 'clock', 'files', 'calculator'],
+
   address: '',
   auto: false,
   lite: false,
@@ -22,7 +28,11 @@ export function save(p: Partial<Settings>) {
 }
 export async function restore() {
   const raw = await AsyncStorage.getItem('c1-drive')
-  if (raw) useSettings.setState(JSON.parse(raw))
+  if (raw) {
+    const saved = JSON.parse(raw)
+    if (saved.mode === 'Simulator') saved.mode = 'Offline'
+    useSettings.setState(saved)
+  }
 }
 type Live = {
   data: Data

@@ -17,8 +17,7 @@ const sections = [
   [1.715, 0.46, 0.54, 0.58, 0.34],
 ]
 const black = 0x101821,
-  chrome = 0xc9dce6,
-  paint = 0x78a6c7
+  chrome = 0xc9dce6
 class Batch {
   p: number[] = []
   c: number[] = []
@@ -38,7 +37,10 @@ class Batch {
     return g
   }
 }
-export function body() {
+export function body(paint = 0x83b6d7) {
+  const base = new T.Color(paint)
+  const light = base.clone().lerp(new T.Color(0xffffff), 0.18).getHex()
+  const shade = base.clone().multiplyScalar(0.62).getHex()
   const b = new Batch()
   for (const sign of [-1, 1]) {
     const panel = (i: number): V[] => {
@@ -58,21 +60,37 @@ export function body() {
     for (let i = 1; i < sections.length; i++) {
       const a = panel(i - 1),
         d = panel(i)
-      const colors = [
-        black,
-        0x35485d,
-        0x5782a7,
-        paint,
-        0xb5d2e8,
-        paint,
-        0xb2cfe7,
-        0x9ebfde,
-      ]
+      const colors = [black, shade, shade, paint, light, paint, light, paint]
       if (i >= 3 && i <= 7) colors[5] = i === 7 ? 0x182b40 : 0x23384f
       if (i === 7 || i === 2)
         colors[6] = colors[7] = i === 7 ? 0x233951 : 0x142232
-      for (let j = 0; j < 8; j++)
-        b.face(colors[j], a[j], d[j], d[j + 1], a[j + 1])
+      for (let j = 0; j < 8; j++) {
+        // Round the roof, haunches and bonnet between the measured stations.
+        const prev = panel(Math.max(0, i - 2)),
+          next = panel(Math.min(sections.length - 1, i + 1))
+        const at = (k: number, t: number): V =>
+          a[k].map((p, m) => {
+            const q = d[k][m],
+              u = (q - prev[k][m]) * 0.5,
+              v = (next[k][m] - p) * 0.5
+            return (
+              p +
+              (q - p) * t * t * (3 - 2 * t) +
+              t * (1 - t) * ((1 - t) * u - t * v)
+            )
+          }) as V
+        for (let n = 0; n < 4; n++) {
+          let c = colors[j]
+          if (i === 7 && j >= 6) c = [0x30485e, 0x253d54, 0x1c3147, 0x16283a][n]
+          b.face(
+            c,
+            at(j, n / 4),
+            at(j, (n + 1) / 4),
+            at(j + 1, (n + 1) / 4),
+            at(j + 1, n / 4),
+          )
+        }
+      }
       if (i === 1) b.face(black, ...a)
       if (i === 11) b.face(paint, ...d)
     }
@@ -139,46 +157,159 @@ export function body() {
       [-1.69, 1.06, 0.48],
       [-1.615, 1.2, 0.6],
     )
-    // Swept headlights and trapezoidal bumper intake
-    f(
-      0x26374b,
-      [1.726, 0.53, 0.32],
-      [1.675, 0.442, 0.6],
-      [1.506, 0.56, 0.73],
-      [1.27, 0.796, 0.66],
-      [1.455, 0.774, 0.48],
-    )
-    f(
-      0xefffff,
-      [1.729, 0.56, 0.354],
-      [1.687, 0.48, 0.575],
-      [1.53, 0.56, 0.726],
-      [1.32, 0.798, 0.663],
-      [1.48, 0.774, 0.5],
-    )
-    f(0xffad29, [1.54, 0.56, 0.731], [1.44, 0.64, 0.735], [1.395, 0.744, 0.702])
+    // Round wheel openings with a recessed liner and a rolled painted lip.
+    for (const cx of [-1.154, 1.185]) {
+      const arc = (a: number, r: number, z: number): V => [
+        cx + Math.cos(a) * r,
+        0.3 + Math.sin(a) * r,
+        z,
+      ]
+      for (let j = 0; j < 28; j++) {
+        const a = -0.28 + (j * 3.7) / 28,
+          d = a + 3.7 / 28
+        for (const [inner, outer, z1, z2, c] of [
+          [0.276, 0.311, 0.813, 0.818, black],
+          [0.311, 0.325, 0.818, 0.824, shade],
+          [0.325, 0.348, 0.824, 0.788, light],
+        ]) {
+          f(
+            c,
+            arc(a, inner, z1),
+            arc(d, inner, z1),
+            arc(d, outer, z2),
+            arc(a, outer, z2),
+          )
+        }
+      }
+    }
+    // Side window rubbers, front quarter light, and sill.
     f(
       black,
-      [1.731, 0.212, 0],
-      [1.714, 0.212, 0.46],
-      [1.731, 0.436, 0.366],
-      [1.734, 0.436, 0],
+      [-1.32, 0.933, 0.761],
+      [-0.2, 0.856, 0.774],
+      [0.79, 0.779, 0.761],
+      [0.79, 0.801, 0.761],
+      [-0.2, 0.88, 0.774],
+      [-1.32, 0.956, 0.761],
     )
-    for (const y of [0.26, 0.31, 0.36])
+    f(
+      black,
+      [0.54, 0.816, 0.767],
+      [0.574, 0.816, 0.768],
+      [0.501, 1.102, 0.642],
+      [0.472, 1.116, 0.642],
+    )
+    f(
+      light,
+      [-0.84, 0.249, 0.793],
+      [0.88, 0.249, 0.793],
+      [0.865, 0.265, 0.796],
+      [-0.84, 0.265, 0.796],
+    )
+    // High-mounted teardrop lenses, circular reflectors and amber repeaters.
+    const lens = (a: number, r: number, depth: number): V => {
+      const y = Math.sin(a) * r,
+        u = Math.cos(a) * r * (1 - 0.26 * y)
+      return [
+        1.617 - 0.138 * y - 0.069 * u + depth,
+        0.633 + 0.153 * y + depth * 0.45,
+        0.525 + 0.139 * u + 0.026 * y + depth * 0.46,
+      ]
+    }
+    for (let j = 0; j < 36; j++) {
+      const a = (j * Math.PI) / 18,
+        d = ((j + 1) * Math.PI) / 18
+      for (const [r1, r2, z, c] of [
+        [0, 0.82, 0.004, 0xdcf3fe],
+        [0.82, 0.95, 0.003, chrome],
+        [0.95, 1.04, 0.002, black],
+      ]) {
+        f(c, lens(a, r1, z), lens(d, r1, z), lens(d, r2, z), lens(a, r2, z))
+      }
+      const disc = (angle: number, r: number, off: number): V => {
+        const u = Math.cos(angle) * r,
+          v = Math.sin(angle) * r - 0.13
+        return [
+          1.644 - 0.138 * v - 0.069 * u + off,
+          0.633 + 0.153 * v + off,
+          0.529 + 0.139 * u + 0.026 * v + off,
+        ]
+      }
+      for (const [radius, depth, c] of [
+        [0.6, 0.002, 0x263e50],
+        [0.53, 0.005, 0xa0bdd1],
+        [0.4, 0.009, 0xf4ffff],
+        [0.16, 0.012, chrome],
+      ]) {
+        f(c, disc(a, 0, depth), disc(a, radius, depth), disc(d, radius, depth))
+      }
+    }
+    f(
+      0xffad29,
+      [1.539, 0.731, 0.605],
+      [1.527, 0.697, 0.664],
+      [1.484, 0.757, 0.625],
+    )
+    // Facelift grille and bright surround
+    const grille = (a: number, r: number): V => [
+      1.75 - 0.037 * Math.sin(a) ** 2,
+      0.342 + 0.149 * Math.cos(a) * r,
+      0.469 * Math.sin(a) * r,
+    ]
+    for (let j = 0; j < 32; j++) {
+      const a = (j * Math.PI) / 32,
+        d = ((j + 1) * Math.PI) / 32
+      f(black, [1.751, 0.341, 0], grille(a, 1), grille(d, 1))
+      f(chrome, grille(a, 1), grille(d, 1), grille(d, 1.068), grille(a, 1.068))
+    }
+    for (const y of [0.24, 0.277, 0.314, 0.351, 0.388, 0.425]) {
+      const w = 0.43 * Math.sqrt(1 - ((y - 0.34) / 0.15) ** 2)
       f(
-        0x3c4651,
-        [1.737, y, 0],
-        [1.736, y, 0.385],
-        [1.736, y + 0.009, 0.385],
-        [1.737, y + 0.009, 0],
+        0x36424e,
+        [1.754, y, 0],
+        [1.747, y, w],
+        [1.747, y + 0.009, w],
+        [1.754, y + 0.009, 0],
       )
-    for (const y of [0.48, 0.52])
+    }
+    f(
+      0x192530,
+      [1.762, 0.296, 0],
+      [1.762, 0.296, 0.233],
+      [1.762, 0.392, 0.233],
+      [1.762, 0.392, 0],
+    )
+    for (const y of [0.515, 0.563])
       f(
-        0xffffff,
-        [1.74, y + 0.027, 0],
-        [1.74, y, 0.107],
-        [1.74, y + 0.021, 0.107],
-        [1.74, y + 0.056, 0],
+        0xf6fdff,
+        [1.738, y + 0.032, 0],
+        [1.733, y, 0.11],
+        [1.733, y + 0.025, 0.11],
+        [1.738, y + 0.06, 0],
+      )
+    // Glass tailgate, brake light and wiper
+    f(
+      0x142433,
+      [-1.712, 0.665, 0],
+      [-1.709, 0.665, 0.496],
+      [-1.704, 1.02, 0.52],
+      [-1.617, 1.269, 0.5],
+      [-1.617, 1.269, 0],
+    )
+    f(
+      0xff2031,
+      [-1.624, 1.247, 0],
+      [-1.624, 1.247, 0.167],
+      [-1.624, 1.275, 0.167],
+      [-1.624, 1.275, 0],
+    )
+    if (sign > 0)
+      f(
+        0x070b10,
+        [-1.719, 0.779, 0],
+        [-1.719, 0.881, 0.43],
+        [-1.719, 0.897, 0.43],
+        [-1.719, 0.802, 0],
       )
     f(
       0x192a38,
@@ -234,7 +365,7 @@ export function rim() {
         chrome,
         v(a, 0.04, 0.01),
         v(a + 0.15, 0.2, 0.01),
-        v(a + 0.47, 0.2, 0.01),
+        v(a + 0.38, 0.2, 0.01),
         v(a + 0.75, 0.04, 0.01),
       )
   }

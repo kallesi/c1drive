@@ -10,7 +10,7 @@ import Svg, {
 } from 'react-native-svg'
 import { useLive, useSettings } from '../store'
 import { gear, shift } from '../utils/gear'
-import { cyan, green, muted, red, ui } from './ui'
+import { green, muted, red, ui } from './ui'
 const point = (i: number, r: number) => {
   const a = ((145 + (250 * i) / 70) * Math.PI) / 180
   return [160 + r * Math.cos(a), 160 + r * Math.sin(a)]
@@ -99,7 +99,7 @@ export function GearIndicator({
   rpm?: number
   speed?: number
 }) {
-  const { scale, eco } = useSettings()
+  const { scale, eco, accent: cyan } = useSettings()
   const g = speed == null || rpm == null ? '–' : gear(speed, rpm, scale)
   return (
     <View style={[ui.row, { gap: 9 * s }]}>
@@ -113,7 +113,7 @@ export function GearIndicator({
             width: 45 * s,
             height: 43 * s,
             borderRadius: 12 * s,
-            backgroundColor: '#12303c',
+            backgroundColor: cyan + '22',
           },
         ]}
       >
@@ -130,6 +130,7 @@ export function GearIndicator({
   )
 }
 export function RpmArc() {
+  const cyan = useSettings((x) => x.accent)
   const { rpm, speed } = useLive((x) => x.data),
     mph = useSettings((x) => x.mph)
   const [s, set] = useState(1)

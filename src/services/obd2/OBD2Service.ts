@@ -1,3 +1,4 @@
+import { usb, usbDevices } from './usb'
 import { PermissionsAndroid as P, Platform } from 'react-native'
 import { classic, paired } from './classic'
 import { ble, scan } from './ble'
@@ -19,6 +20,7 @@ async function permissions() {
 class Session {
   port?: Awaited<ReturnType<typeof classic>>
   pending?: (chunk: string) => void
+  cancelOpen?: () => void
   stopped = false
   private queue = Promise.resolve()
   request(command: string) {
@@ -55,25 +57,35 @@ class Session {
     return job
   }
   close() {
-    if (!this.stopped) this.port?.close()
+    if (!this.stopped) {
+      this.cancelOpen?.()
+      this.port?.close()
+    }
     this.stopped = true
   }
 }
 class OBD2Service {
+  reconnect = true
+  private waitForUnplug = false
   session?: Session
   timer?: ReturnType<typeof setTimeout>
   stop() {
+    this.reconnect = false
     this.session?.close()
     this.session = undefined
     clearTimeout(this.timer)
     useLive.setState(initial)
   }
   async devices(mode: Mode) {
+    if (mode === 'USB') return usbDevices()
     await permissions()
     return mode === 'BLE' ? scan() : paired()
   }
   async start(mode: Mode, id = '') {
     this.stop()
+    if (mode === 'Offline') return
+    this.reconnect = mode === 'USB'
+    this.waitForUnplug = false
     if (mode === 'Simulator') {
       save({ mode })
       const start = Date.now()
@@ -88,11 +100,25 @@ class OBD2Service {
     const session = (this.session = new Session())
     useLive.setState({ status: 'Connecting…' })
     try {
-      await permissions()
+      if (mode !== 'USB') await permissions()
       if (session.stopped) return
-      session.port = await (mode === 'BLE' ? ble : classic)(id, (chunk) =>
-        session.pending?.(chunk),
-      )
+      session.port =
+        mode === 'USB'
+          ? await usb(
+              id,
+              (chunk) => session.pending?.(chunk),
+              () => {
+                if (this.session === session) {
+                  this.stop()
+                  this.reconnect = true
+                  useLive.setState({ status: 'USB disconnected' })
+                }
+              },
+              (cancel) => (session.cancelOpen = cancel),
+            )
+          : await (mode === 'BLE' ? ble : classic)(id, (chunk) =>
+              session.pending?.(chunk),
+            )
       if (session.stopped) {
         session.port.close()
         return
@@ -141,11 +167,24 @@ class OBD2Service {
     } catch (e) {
       if (this.session === session) {
         this.stop()
+        this.reconnect = mode === 'USB'
+        this.waitForUnplug = true
         useLive.setState({
           status: e instanceof Error ? e.message : 'Connection failed',
         })
       }
     }
+  }
+  async attached() {
+    const { auto, mode, address } = useSettings.getState()
+    if (!this.reconnect || this.session || !auto || mode !== 'USB') return
+    const list = await usbDevices().catch(() => [])
+    if (!list.some((d) => d.id === address)) {
+      this.waitForUnplug = false
+      return
+    }
+    if (this.reconnect && !this.session && !this.waitForUnplug)
+      void this.start('USB', address)
   }
   trigger(hot: boolean) {
     if (!this.session) useLive.setState({ hot, codes: hot ? ['P0217'] : [] })

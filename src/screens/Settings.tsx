@@ -1,5 +1,6 @@
+import { launch } from '../components/Launcher'
 import React, { useState } from 'react'
-import { View, Text, ScrollView, Switch } from 'react-native'
+import { View, Text, ScrollView, Switch, Pressable } from 'react-native'
 import { save, useSettings, useLive, Mode } from '../store'
 import { ui, Button, useScale, cyan, muted, amber } from '../components/ui'
 import { obd } from '../services/obd2/OBD2Service'
@@ -9,7 +10,9 @@ export function Settings() {
     { mode, address, auto, lite, mph, eco, scale } = settings
   const status = useLive((x) => x.status),
     online = useLive((x) => x.online)
-  const [type, select] = useState<Mode>(mode === 'Simulator' ? 'Classic' : mode)
+  const [type, select] = useState<Mode>(
+    mode === 'Simulator' || mode === 'Offline' ? 'USB' : mode,
+  )
   const [message, setMessage] = useState(''),
     [busy, set] = useState(false)
   const [list, devices] = useState<{ id: string; name: string }[]>([])
@@ -39,7 +42,7 @@ export function Settings() {
           {online && mode !== 'Simulator' ? '  ·  ' + address : ''}
         </Text>
         <View style={[ui.row, { gap: 7 }]}>
-          {(['Classic', 'BLE'] as const).map((m) => (
+          {(['USB', 'Classic', 'BLE'] as const).map((m) => (
             <Button
               label={m}
               key={m}
@@ -54,17 +57,37 @@ export function Settings() {
           ))}
           <Button
             label={
-              busy ? 'Looking…' : type === 'BLE' ? 'Scan BLE' : 'Paired devices'
+              busy
+                ? '…'
+                : type === 'USB'
+                  ? 'Detect'
+                  : type === 'BLE'
+                    ? 'Scan'
+                    : 'Paired'
             }
             disabled={busy}
             onPress={search}
           />
         </View>
         <Text style={ui.label}>
-          {type === 'BLE'
-            ? 'Power the adapter and enable Bluetooth. Scan for 6 seconds.'
-            : 'Pair your ELM327 in Android Bluetooth settings first.'}
+          {type === 'USB'
+            ? 'Plug a USB serial ELM327 into a host port. Choose its baud rate and tap Detect.'
+            : type === 'BLE'
+              ? 'Power the adapter and enable Bluetooth. Scan for 6 seconds.'
+              : 'Pair your ELM327 in Android Bluetooth settings first.'}
         </Text>
+        {type === 'USB' && (
+          <View style={[ui.row, { gap: 6 }]}>
+            {[9600, 38400, 57600, 115200].map((baud) => (
+              <Button
+                key={baud}
+                label={String(baud)}
+                onPress={() => save({ baud })}
+                active={settings.baud === baud}
+              />
+            ))}
+          </View>
+        )}
         {!!message && <Text style={{ color: amber }}>{message}</Text>}
         {list.map((d) => (
           <Button
@@ -88,10 +111,16 @@ export function Settings() {
             active={mode === 'Simulator' && online}
             onPress={() => obd.start('Simulator')}
           />
-          <Button label="Disconnect" onPress={() => obd.stop()} />
+          <Button
+            label="Disconnect"
+            onPress={() => {
+              obd.stop()
+              if (mode === 'Simulator') save({ mode: 'Offline' })
+            }}
+          />
         </View>
         <View style={ui.between}>
-          <Text style={{ color: 'white' }}>Auto-connect on launch</Text>
+          <Text style={{ color: 'white' }}>Auto-connect adapter</Text>
           <Switch value={auto} onValueChange={(auto) => save({ auto })} />
         </View>
       </ScrollView>
@@ -99,7 +128,62 @@ export function Settings() {
         style={[ui.panel, ui.fill]}
         contentContainerStyle={{ padding: 18 * s, gap: 12 * s }}
       >
-        <Text style={ui.title}>Display &amp; gearing</Text>
+        <Text style={ui.title}>Home &amp; display</Text>
+        <View style={[ui.row, { gap: 8 }]}>
+          <Button
+            active
+            label="Default Home app"
+            onPress={() => launch('home')}
+          />
+          <Button label="Android settings" onPress={() => launch('settings')} />
+        </View>
+        <View style={ui.between}>
+          <Text style={{ color: 'white' }}>12-hour clock</Text>
+          <Switch
+            value={settings.hours12}
+            onValueChange={(hours12) => save({ hours12 })}
+          />
+        </View>
+        {(['accent', 'paint'] as const).map((field) => (
+          <View key={field} style={ui.between}>
+            <Text style={{ color: 'white' }}>
+              {field === 'accent' ? 'Accent' : 'C1 paint'}
+            </Text>
+            <View style={[ui.row, { gap: 7 * s }]}>
+              {(field === 'accent'
+                ? ['#00D1FF', '#58E4AB', '#FFB94D', '#BE9AFF', '#FF7994']
+                : ['#83B6D7', '#E8EDF2', '#D83A43', '#343A46', '#296CC4']
+              ).map((c) => (
+                <Pressable
+                  accessibilityLabel={field + ' ' + c}
+                  key={c}
+                  onPress={() => save({ [field]: c })}
+                  style={[
+                    ui.center,
+                    {
+                      height: 35 * s,
+                      width: 35 * s,
+                      borderRadius: 30,
+                      borderWidth: 2,
+                      borderColor:
+                        c === settings[field] ? 'white' : 'transparent',
+                    },
+                  ]}
+                >
+                  <View
+                    style={{
+                      width: 24 * s,
+                      height: 24 * s,
+                      backgroundColor: c,
+                      borderRadius: 20,
+                    }}
+                  />
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ))}
+        <Text style={ui.title}>Driving</Text>
         <View style={ui.between}>
           <Text style={{ color: 'white' }}>Speed</Text>
           <View style={[ui.row, { gap: 5 }]}>

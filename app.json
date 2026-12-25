@@ -3,13 +3,22 @@
     "name": "C1 Drive",
     "icon": "./assets/icon.png",
     "slug": "c1-drive",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "landscape",
     "newArchEnabled": false,
-    "androidStatusBar": { "hidden": true },
-    "androidNavigationBar": { "visible": "immersive" },
+    "androidStatusBar": {
+      "hidden": true
+    },
+    "androidNavigationBar": {
+      "visible": "immersive"
+    },
     "android": {
       "package": "com.c1drive.dashboard",
+      "versionCode": 2,
+      "blockedPermissions": [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE"
+      ],
       "permissions": [
         "BLUETOOTH",
         "BLUETOOTH_ADMIN",
@@ -18,6 +27,8 @@
         "ACCESS_FINE_LOCATION"
       ]
     },
-    "splash": { "backgroundColor": "#0A0A0C" }
+    "splash": {
+      "backgroundColor": "#0A0A0C"
+    }
   }
 }

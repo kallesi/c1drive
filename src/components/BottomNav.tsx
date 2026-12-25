@@ -16,6 +16,7 @@ export function BottomNav({
   set: (i: number) => void
 }) {
   const s = useScale(),
+    cyan = useSettings((x) => x.accent),
     online = useLive((x) => x.online),
     mode = useSettings((x) => x.mode),
     fault = useLive((x) => !!x.codes?.length)
@@ -95,7 +96,7 @@ export function BottomNav({
               ? mode === 'Simulator'
                 ? cyan
                 : green
-              : amber,
+              : muted,
           }}
         />
         <Text style={{ color: '#dcdee6', fontSize: Math.max(11, 14 * s) }}>
@@ -103,7 +104,7 @@ export function BottomNav({
             ? mode === 'Simulator'
               ? mode
               : 'OBD2 · ' + mode
-            : 'Offline'}
+            : 'No adapter'}
         </Text>
       </Pressable>
     </View>

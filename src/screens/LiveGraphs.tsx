@@ -2,9 +2,10 @@ import React, { useState } from 'react'
 import { View, Text, ScrollView } from 'react-native'
 import Svg, { Path, Defs, LinearGradient, Stop } from 'react-native-svg'
 import { useLive, useSettings } from '../store'
-import { ui, cyan, muted, Button, useScale } from '../components/ui'
+import { ui, muted, Button, useScale } from '../components/ui'
 import { metrics } from '../components/Telemetry'
 export function LiveGraphs() {
+  const cyan = useSettings((x) => x.accent)
   const history = useLive((x) => x.history),
     mph = useSettings((x) => x.mph),
     s = useScale()

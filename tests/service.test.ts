@@ -29,9 +29,9 @@ afterEach(() => {
   obd.stop()
   jest.useRealTimers()
 })
-test('first launch uses the simulator, updates history and clears simulated faults', async () => {
+test('first launch is offline, simulator is opt-in, updates history and clears simulated faults', async () => {
   jest.useFakeTimers()
-  expect(useSettings.getState().mode).toBe('Simulator')
+  expect(useSettings.getState().mode).toBe('Offline')
   await obd.start('Simulator')
   jest.advanceTimersByTime(90000)
   expect(useLive.getState().history).toHaveLength(120)

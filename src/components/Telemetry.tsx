@@ -1,7 +1,7 @@
 import React from 'react'
 import { View, Text } from 'react-native'
-import { useLive } from '../store'
-import { Icon, ui, useScale, cyan, muted, amber, green, red } from './ui'
+import { useLive, useSettings } from '../store'
+import { Icon, ui, useScale, muted, amber, green, red } from './ui'
 export const metrics = [
   ['coolant', 'Coolant', '°C', 120],
   ['volts', 'Battery', 'V', 16],
@@ -12,6 +12,7 @@ export const metrics = [
   ['long', 'Long fuel trim', '%', 25],
 ] as const
 export function Telemetry() {
+  const cyan = useSettings((x) => x.accent)
   const data = useLive((x) => x.data),
     s = useScale()
   return (

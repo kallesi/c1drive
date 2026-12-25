@@ -1,3 +1,4 @@
+import { Clock, Shortcuts } from '../components/Launcher'
 import React from 'react'
 import { View, Text } from 'react-native'
 import { ui, Button, useScale, cyan, red, amber, green } from '../components/ui'
@@ -6,18 +7,23 @@ import { Telemetry } from '../components/Telemetry'
 import { useLive, useSettings, save } from '../store'
 import { Scene } from '../three/Scene'
 import { Lite } from '../three/Lite'
-export function Dashboard() {
+export function Dashboard({ connect }: { connect?: () => void } = {}) {
   const s = useScale(),
     lite = useSettings((x) => x.lite)
   const hot = useLive((x) => (x.data.coolant || 0) > 100),
     codes = useLive((x) => x.codes),
     online = useLive((x) => x.online)
-  const color = hot ? red : codes?.length ? amber : cyan
+  const accent = useSettings((x) => x.accent)
+  const color = hot ? red : codes?.length ? amber : accent
   return (
     <View style={[ui.fill, { flexDirection: 'row', gap: 12 * s }]}>
-      <View style={[ui.panel, { flex: 32 }]}>
-        <RpmArc />
-      </View>
+      {!online ? (
+        <Clock large connect={connect} />
+      ) : (
+        <View style={[ui.panel, { flex: 32 }]}>
+          <RpmArc />
+        </View>
+      )}
       <View style={[ui.panel, { flex: 41 }]}>
         <View
           style={[
@@ -31,13 +37,13 @@ export function Dashboard() {
                 width: 7 * s,
                 height: 7 * s,
                 borderRadius: 6,
-                backgroundColor: color === cyan && online ? green : color,
+                backgroundColor: color === accent && online ? green : color,
               }}
             />
             <Text
               style={{
                 fontWeight: '600',
-                color: color === cyan ? '#dde2ea' : color,
+                color: color === accent ? '#dde2ea' : color,
                 fontSize: 14 * s,
               }}
             >
@@ -46,7 +52,7 @@ export function Dashboard() {
                 : codes?.length
                   ? 'Fault detected'
                   : !online
-                    ? 'Offline'
+                    ? 'C1  ·  5-door'
                     : codes
                       ? 'No stored faults'
                       : 'Monitoring'}
@@ -59,7 +65,7 @@ export function Dashboard() {
         </View>
         {lite ? <Lite color={color} /> : <Scene color={color} />}
       </View>
-      <Telemetry />
+      {online ? <Telemetry /> : <Shortcuts />}
     </View>
   )
 }

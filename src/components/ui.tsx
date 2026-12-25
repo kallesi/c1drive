@@ -1,3 +1,4 @@
+import { useSettings } from '../store'
 import React from 'react'
 import {
   Text,
@@ -46,6 +47,7 @@ export function Button({
   disabled?: boolean
 }) {
   const s = useScale()
+  const accent = useSettings((x) => x.accent)
   return (
     <Pressable
       disabled={disabled}
@@ -56,7 +58,7 @@ export function Button({
           backgroundColor: pressed
             ? '#34404a'
             : active
-              ? '#063947'
+              ? accent + '22'
               : danger
                 ? '#411d22'
                 : '#23242b',
@@ -69,7 +71,7 @@ export function Button({
     >
       <Text
         style={{
-          color: active ? cyan : danger ? '#ff8b89' : '#e5e7ee',
+          color: active ? accent : danger ? '#ff8b89' : '#e5e7ee',
           fontSize: Math.max(12, 14 * s),
           fontWeight: '600',
         }}
@@ -80,6 +82,8 @@ export function Button({
   )
 }
 const paths = {
+  Grid: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+  Phone: 'M6 4Q6 2 8 2H16Q18 2 18 4V20Q18 22 16 22H8Q6 22 6 20Z M11 19H13',
   Dashboard:
     'M3 18a10 10 0 1 1 18 0H3z M12 14l5-6 M10 15a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
   'Live Graphs': 'M2 13h5l3-9 4 16 3-10 2 3h3',

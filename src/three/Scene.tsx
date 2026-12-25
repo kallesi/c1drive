@@ -9,20 +9,22 @@ import {
 import { GLView, ExpoWebGLRenderingContext } from 'expo-gl'
 import * as T from 'three'
 import { body, rim } from './model'
-import { useLive, save } from '../store'
+import { useLive, save, useSettings } from '../store'
 import { Button, ui, useScale, card } from '../components/ui'
 import { Lite } from './Lite'
 const presets = {
   Side: [0, 0.11],
   Top: [0, 1.565],
   Chase: [-Math.PI / 2, 0.32],
-  Reset: [0.72, 0.29],
+  Reset: [0.88, 0.235],
 }
 type Orbit = { yaw: number; pitch: number }
 function World({ orbit, color }: { orbit: Orbit; color: string }) {
   const wheels = useRef<T.Group>(null),
     road = useRef<T.Group>(null)
-  const [shell, wheel] = useMemo(() => [body(), rim()], [])
+  const paint = useSettings((x) => x.paint)
+  const shell = useMemo(() => body(parseInt(paint.slice(1), 16)), [paint])
+  const wheel = useMemo(() => rim(), [])
   const invalidate = useThree((x) => x.invalidate)
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>
@@ -114,7 +116,7 @@ function World({ orbit, color }: { orbit: Orbit; color: string }) {
           scale={[0.116, 0.065, 0.132]}
         >
           <icosahedronGeometry args={[1, 0]} />
-          <meshLambertMaterial color="#8db1cb" />
+          <meshLambertMaterial color={paint} />
         </mesh>
       ))}
     </>
@@ -142,7 +144,7 @@ class SafeGL extends React.Component<
 export function Scene({ color }: { color: string }) {
   const s = useScale(),
     [view, set] = useState('Reset')
-  const orbit = useRef({ yaw: 0.72, pitch: 0.29 }).current
+  const orbit = useRef({ yaw: 0.88, pitch: 0.235 }).current
   const pan = useMemo(() => {
     let start = { ...orbit }
     return PanResponder.create({
