@@ -1,4 +1,9 @@
-import { defaultApp, findCPLink, timeParts } from '../src/utils/apps'
+import {
+  primaryShortcut,
+  defaultApp,
+  findCPLink,
+  timeParts,
+} from '../src/utils/apps'
 import { body } from '../src/three/model'
 const apps = [
   { name: 'Phone', id: 'com.vendor.cplink/.Main' },
@@ -45,4 +50,24 @@ test('paint affects geometry colours without moving the shell', () => {
       .getAttribute('position')
       .array.every((value, i) => value === positions[i]),
   ).toBe(true)
+})
+test('a custom primary app replaces the target, label and icon', () => {
+  const calculator = {
+    name: 'Calculator',
+    icon: 'data:image/png;base64,abc',
+    id: 'com.android.calculator2/.Calculator',
+  }
+  expect(primaryShortcut(calculator.id, [...apps, calculator])).toEqual({
+    app: calculator,
+    label: 'Calculator',
+  })
+})
+test('restoring the primary shortcut finds CPLink again', () => {
+  expect(primaryShortcut('', apps)).toEqual({ app: apps[1], label: 'CPLink' })
+})
+test('removed custom apps reopen the picker without launching CPLink', () => {
+  expect(primaryShortcut('missing', apps)).toEqual({
+    app: undefined,
+    label: 'Choose app',
+  })
 })

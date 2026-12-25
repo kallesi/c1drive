@@ -13,7 +13,7 @@ import {
   DeviceEventEmitter,
 } from 'react-native'
 import { create } from 'zustand'
-import { AppInfo, findCPLink, timeParts, defaultApp } from '../utils/apps'
+import { AppInfo, primaryShortcut, timeParts, defaultApp } from '../utils/apps'
 import { useSettings, save, useLive } from '../store'
 import { ui, Icon, muted, Button, useScale, bg, card } from './ui'
 import { obd } from '../services/obd2/OBD2Service'
@@ -61,7 +61,7 @@ function assign(index: number, id: string) {
 }
 function slot(index: number, apps: AppInfo[], keys: string[]) {
   const id = keys[index]
-  if (!index && !id) return findCPLink(apps)
+  if (!index) return primaryShortcut(id, apps).app
   return (
     defaultApp(id, apps) ??
     apps.find((x) => x.id === id) ??
@@ -219,7 +219,7 @@ export function Dock({ home }: { home: () => void }) {
   const s = useScale(),
     { pick, apps, loading } = useApps(),
     { shortcuts, accent } = useSettings()
-  const cp = slot(0, apps, shortcuts),
+  const { app: cp, label } = primaryShortcut(shortcuts[0], apps),
     [query, search] = useState('')
   useEffect(() => search(''), [pick])
   useEffect(() => {
@@ -254,6 +254,9 @@ export function Dock({ home }: { home: () => void }) {
   return (
     <View style={[ui.row, { gap: 9 * s }]}>
       <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityHint="Hold to choose another app"
         onLongPress={() => menu(0)}
         onPress={() => (cp ? launch(cp.id) : menu(0))}
         style={[
@@ -268,9 +271,25 @@ export function Dock({ home }: { home: () => void }) {
           },
         ]}
       >
-        <Icon name="Phone" color={accent} size={22 * s} />
-        <Text style={{ fontSize: 16 * s, color: accent, fontWeight: '700' }}>
-          CPLink
+        {cp ? (
+          <Badge app={cp} size={25 * s} />
+        ) : (
+          <Icon
+            name={shortcuts[0] ? 'Grid' : 'Phone'}
+            color={accent}
+            size={22 * s}
+          />
+        )}
+        <Text
+          numberOfLines={1}
+          style={{
+            maxWidth: 145 * s,
+            fontSize: 16 * s,
+            color: accent,
+            fontWeight: '700',
+          }}
+        >
+          {label}
         </Text>
       </Pressable>
       <Pressable
@@ -311,7 +330,7 @@ export function Dock({ home }: { home: () => void }) {
                 : pick === -1
                   ? 'All apps'
                   : pick === 0
-                    ? 'Choose CPLink app'
+                    ? 'Choose primary app'
                     : 'Choose shortcut ' + pick}
             </Text>
             <View style={[ui.row, { gap: 8 * s }]}>
@@ -320,7 +339,7 @@ export function Dock({ home }: { home: () => void }) {
               )}
               {pick >= 0 && (
                 <Button
-                  label={pick === 0 ? 'Auto-detect' : 'Remove'}
+                  label={pick === 0 ? 'Restore CPLink' : 'Remove'}
                   onPress={() => assign(pick, '')}
                 />
               )}
@@ -344,11 +363,10 @@ export function Dock({ home }: { home: () => void }) {
                   ]}
                 >
                   <Text style={{ color: muted, fontSize: 16 * s }}>
-                    {i ? 'Shortcut ' + i : 'CPLink'}
+                    {i ? 'Shortcut ' + i : 'Primary app'}
                   </Text>
                   <Text style={{ color: accent, fontSize: 17 * s }}>
-                    {slot(i, apps, shortcuts)?.name ??
-                      (i ? 'Add app' : 'Auto-detect')}{' '}
+                    {slot(i, apps, shortcuts)?.name ?? (i ? 'Add app' : label)}{' '}
                     ›
                   </Text>
                 </Pressable>
@@ -358,7 +376,9 @@ export function Dock({ home }: { home: () => void }) {
             <>
               {pick === 0 && !cp && (
                 <Text style={ui.label}>
-                  CPLink was not found. Choose your installed CarPlay app below.
+                  {shortcuts[0]
+                    ? 'The previous app is unavailable. Choose a replacement.'
+                    : 'Choose any installed app for the top bar. CPLink is the default.'}
                 </Text>
               )}
               <TextInput

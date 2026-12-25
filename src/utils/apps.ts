@@ -58,3 +58,10 @@ export function defaultApp(key: string, apps: AppInfo[]) {
     patterns[key]?.test(a.id.split('/')[0].split('.').pop()!.toLowerCase()),
   )
 }
+
+// An explicit choice wins even if CPLink is installed later. An uninstalled
+// target should open the picker rather than silently launching something else.
+export function primaryShortcut(id: string, apps: AppInfo[]) {
+  const app = id ? apps.find((a) => a.id === id) : findCPLink(apps)
+  return { app, label: id ? (app?.name ?? 'Choose app') : 'CPLink' }
+}
