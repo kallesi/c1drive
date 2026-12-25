@@ -26,10 +26,13 @@ export function BottomNav({
         ui.row,
         {
           height: Math.max(46, s * 67),
-          borderTopColor: '#25262e',
-          borderTopWidth: 1,
+          marginHorizontal: 18 * s,
+          marginBottom: 12 * s,
+          borderRadius: 32 * s,
+          borderColor: '#b9daf333',
+          borderWidth: 1,
           paddingHorizontal: 10 * s,
-          backgroundColor: '#101014',
+          backgroundColor: '#101d2eea',
         },
       ]}
     >
@@ -39,21 +42,16 @@ export function BottomNav({
           <Pressable
             key={name}
             onPress={() => set(i)}
-            style={[
-              ui.row,
-              ui.center,
-              { flex: i === 2 ? 1.32 : 1, height: '100%', gap: 8 * s },
-            ]}
+            style={[ui.row, ui.center, { flex: 1, height: '100%', gap: 8 * s }]}
           >
             {tab === i && (
               <View
                 style={{
                   position: 'absolute',
-                  top: 0,
-                  height: 3,
-                  width: '62%',
-                  backgroundColor: cyan,
-                  borderRadius: 3,
+                  height: '75%',
+                  width: '96%',
+                  backgroundColor: cyan + '1f',
+                  borderRadius: 28 * s,
                 }}
               />
             )}
@@ -69,7 +67,7 @@ export function BottomNav({
                 fontSize: Math.max(11, 15 * s),
               }}
             >
-              {name}
+              {i === 2 ? 'Fault Codes' : name}
             </Text>
           </Pressable>
         )
@@ -104,7 +102,7 @@ export function BottomNav({
             ? mode === 'Simulator'
               ? mode
               : 'OBD2 · ' + mode
-            : 'No adapter'}
+            : 'Offline'}
         </Text>
       </Pressable>
     </View>

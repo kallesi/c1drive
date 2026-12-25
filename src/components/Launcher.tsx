@@ -93,7 +93,21 @@ export function Shortcuts() {
     apps = useApps((x) => x.apps),
     keys = useSettings((x) => x.shortcuts)
   return (
-    <View style={[ui.panel, { flex: 27, padding: 14 * s, gap: 10 * s }]}>
+    <View
+      style={[
+        ui.panel,
+        {
+          flex: 25,
+          marginVertical: 42 * s,
+          padding: 12 * s,
+          gap: 9 * s,
+          backgroundColor: '#09182c9a',
+          borderWidth: 1,
+          borderColor: '#daecff29',
+          borderRadius: 26 * s,
+        },
+      ]}
+    >
       <View style={ui.between}>
         <Text style={{ color: 'white', fontSize: 17 * s, fontWeight: '600' }}>
           Shortcuts
@@ -118,7 +132,7 @@ export function Shortcuts() {
                   ui.fill,
                   {
                     borderRadius: 15 * s,
-                    backgroundColor: pressed ? '#304351' : '#202127',
+                    backgroundColor: pressed ? '#304351' : '#b3d4ff19',
                     gap: 9 * s,
                     padding: 4,
                   },
@@ -169,7 +183,7 @@ export function Clock({
       </View>
     )
   return (
-    <View style={[ui.panel, ui.center, { flex: 32, gap: 8 * s }]}>
+    <View style={[ui.center, { flex: 25, gap: 7 * s }]}>
       <Text
         style={{
           color: accent,
@@ -184,7 +198,9 @@ export function Clock({
         style={[
           ui.number,
           {
-            fontSize: (period ? 67 : 82) * s,
+            fontSize: (period ? 64 : 79) * s,
+            fontFamily: 'sans-serif-light',
+            fontWeight: '300',
             letterSpacing: -3 * s,
             includeFontPadding: false,
           },
@@ -199,7 +215,7 @@ export function Clock({
       <View
         style={{
           width: 42 * s,
-          height: 3,
+          height: 2,
           backgroundColor: accent,
           borderRadius: 2,
           marginVertical: 14 * s,
@@ -207,7 +223,7 @@ export function Clock({
       />
       <Text
         numberOfLines={1}
-        style={{ color: muted, fontSize: 14 * s, maxWidth: '90%' }}
+        style={{ color: '#c4d6eb', fontSize: 14 * s, maxWidth: '90%' }}
       >
         {status === 'Offline' ? 'OBD2 disconnected' : status}
       </Text>
@@ -264,7 +280,7 @@ export function Dock({ home }: { home: () => void }) {
           ui.center,
           {
             backgroundColor: accent + '22',
-            borderRadius: 12 * s,
+            borderRadius: 22 * s,
             height: Math.max(34, 41 * s),
             paddingHorizontal: 15 * s,
             gap: 9 * s,
@@ -298,8 +314,8 @@ export function Dock({ home }: { home: () => void }) {
           ui.row,
           ui.center,
           {
-            backgroundColor: '#22242b',
-            borderRadius: 12 * s,
+            backgroundColor: '#ffffff1c',
+            borderRadius: 22 * s,
             height: Math.max(34, 41 * s),
             paddingHorizontal: 15 * s,
             gap: 9 * s,
@@ -388,7 +404,7 @@ export function Dock({ home }: { home: () => void }) {
                 placeholderTextColor={muted}
                 style={{
                   color: 'white',
-                  backgroundColor: '#202127',
+                  backgroundColor: '#b3d4ff19',
                   borderRadius: 12,
                   paddingHorizontal: 16,
                   height: Math.max(40, 47 * s),

@@ -8,7 +8,7 @@ import {
 } from '@react-three/fiber/native'
 import { GLView, ExpoWebGLRenderingContext } from 'expo-gl'
 import * as T from 'three'
-import { body, rim } from './model'
+import { body, rim } from './packed'
 import { useLive, save, useSettings } from '../store'
 import { Button, ui, useScale, card } from '../components/ui'
 import { Lite } from './Lite'
@@ -16,7 +16,7 @@ const presets = {
   Side: [0, 0.11],
   Top: [0, 1.565],
   Chase: [-Math.PI / 2, 0.32],
-  Reset: [0.88, 0.235],
+  Reset: [0.74, 0.19],
 }
 type Orbit = { yaw: number; pitch: number }
 function World({ orbit, color }: { orbit: Orbit; color: string }) {
@@ -41,7 +41,7 @@ function World({ orbit, color }: { orbit: Orbit; color: string }) {
     c.yaw += (orbit.yaw - c.yaw) * 0.19
     c.pitch += (orbit.pitch - c.pitch) * 0.19
     const distance =
-      7.6 * Math.max(0.77, size.height / size.width, Math.sin(c.pitch) * 0.98)
+      7.2 * Math.max(0.68, size.height / size.width, Math.sin(c.pitch) * 0.98)
     camera.position.set(
       distance * Math.sin(c.yaw) * Math.cos(c.pitch),
       0.69 + distance * Math.sin(c.pitch),
@@ -56,17 +56,14 @@ function World({ orbit, color }: { orbit: Orbit; color: string }) {
   })
   return (
     <>
-      <color attach="background" args={[card]} />
-      <fog attach="fog" args={[card, 7, 18]} />
       <hemisphereLight args={['#f5fbff', '#6d839d', 1.8]} />
       <directionalLight position={[4, 6, 3]} intensity={2.25} />
       <directionalLight position={[-2, 2, -3]} color={color} intensity={3} />
       <group ref={road}>
-        <gridHelper args={[24, 24, '#303843', '#303843']} />
         {[-1.28, 1.28].map((z) => (
           <mesh key={z} position={[0, 0.004, z]}>
             <boxGeometry args={[15, 0.004, 0.018]} />
-            <meshBasicMaterial color={color} transparent opacity={0.45} />
+            <meshBasicMaterial color={color} transparent opacity={0.14} />
           </mesh>
         ))}
       </group>
@@ -81,19 +78,29 @@ function World({ orbit, color }: { orbit: Orbit; color: string }) {
           depthWrite={false}
           uniforms={{ tint: { value: new T.Color(color) } }}
           vertexShader="varying vec2 p; void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}"
-          fragmentShader="varying vec2 p; uniform vec3 tint; void main(){float r=length(p);gl_FragColor=vec4(tint,0.42*(1.-smoothstep(.2,1.,r)));}"
+          fragmentShader="varying vec2 p; uniform vec3 tint; void main(){float r=length(p);gl_FragColor=vec4(tint,0.25*(1.-smoothstep(.2,1.,r)));}"
         />
       </mesh>
       <mesh
         position={[0, 0.02, 0]}
         rotation={[-Math.PI / 2, 0, 0]}
-        scale={[1.77, 0.93, 1]}
+        scale={[2.06, 1.19, 1]}
       >
-        <circleGeometry args={[1, 40]} />
-        <meshBasicMaterial color="#060b13" />
+        <planeGeometry args={[2, 2]} />
+        <shaderMaterial
+          transparent
+          depthWrite={false}
+          vertexShader="varying vec2 p; void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}"
+          fragmentShader="varying vec2 p;void main(){gl_FragColor=vec4(.008,.015,.033,.96*(1.-smoothstep(.59,1.,length(p))));}"
+        />
       </mesh>
       <mesh geometry={shell}>
-        <meshLambertMaterial vertexColors side={T.DoubleSide} />
+        <meshPhongMaterial
+          vertexColors
+          side={T.DoubleSide}
+          specular="#77869a"
+          shininess={22}
+        />
       </mesh>
       <group ref={wheels}>
         {[-1.154, 1.185].flatMap((x) =>
@@ -112,10 +119,10 @@ function World({ orbit, color }: { orbit: Orbit; color: string }) {
       {[-1, 1].map((z) => (
         <mesh
           key={z}
-          position={[0.62, 0.893, z * 0.814]}
+          position={[0.579, 0.904, z * 0.842]}
           scale={[0.116, 0.065, 0.132]}
         >
-          <icosahedronGeometry args={[1, 0]} />
+          <sphereGeometry args={[1, 16, 10]} />
           <meshLambertMaterial color={paint} />
         </mesh>
       ))}
@@ -144,7 +151,7 @@ class SafeGL extends React.Component<
 export function Scene({ color }: { color: string }) {
   const s = useScale(),
     [view, set] = useState('Reset')
-  const orbit = useRef({ yaw: 0.88, pitch: 0.235 }).current
+  const orbit = useRef({ yaw: 0.74, pitch: 0.19 }).current
   const pan = useMemo(() => {
     let start = { ...orbit }
     return PanResponder.create({
@@ -201,7 +208,7 @@ function Studio({ orbit, color }: { orbit: Orbit; color: string }) {
   }, [])
   useEffect(() => {
     if (ready) return
-    const expiry = setTimeout(() => save({ lite: true }), 15000)
+    const expiry = setTimeout(() => save({ lite: true }), 30000)
     return () => clearTimeout(expiry)
   }, [ready])
   useEffect(() => {
@@ -230,9 +237,10 @@ function Studio({ orbit, color }: { orbit: Orbit; color: string }) {
         size: { width, height, left: 0, top: 0 },
         dpr: 1,
         frameloop: 'demand',
-        gl: { antialias: false },
+        gl: { alpha: true, antialias: false },
         camera: { fov: 32, near: 0.1, far: 65 },
         onCreated(state) {
+          state.gl.setClearColor(0, 0)
           let first = true
           const draw = state.gl.render.bind(state.gl)
           state.gl.render = (scene, camera) => {

@@ -9,12 +9,12 @@ const sections = [
   [-1.1, 0.79, 0.94, 1.456, 0.59],
   [-0.65, 0.795, 0.91, 1.47, 0.6],
   [-0.18, 0.795, 0.875, 1.45, 0.6],
-  [0.14, 0.795, 0.85, 1.39, 0.59],
-  [0.83, 0.78, 0.79, 0.9, 0.65],
+  [0.135, 0.795, 0.85, 1.365, 0.566],
+  [0.84, 0.78, 0.789, 0.92, 0.645],
   [1.16, 0.765, 0.76, 0.84, 0.64],
-  [1.45, 0.71, 0.69, 0.76, 0.585],
-  [1.62, 0.615, 0.61, 0.67, 0.47],
-  [1.715, 0.46, 0.54, 0.58, 0.34],
+  [1.45, 0.713, 0.686, 0.787, 0.585],
+  [1.62, 0.633, 0.59, 0.695, 0.47],
+  [1.715, 0.46, 0.506, 0.586, 0.34],
 ]
 const black = 0x101821,
   chrome = 0xc9dce6
@@ -29,11 +29,31 @@ class Batch {
         this.c.push(rgb.r, rgb.g, rgb.b)
       }
   }
-  geometry() {
+  geometry(smooth = false) {
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3))
     g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3))
     g.computeVertexNormals()
+    if (smooth) {
+      // Weld surface normals by station while preserving the separate material colors.
+      const normals = g.getAttribute('normal')
+      const sums = new Map<string, T.Vector3>()
+      const keys: string[] = []
+      for (let i = 0; i < normals.count; i++) {
+        const key = this.p
+          .slice(3 * i, 3 * i + 3)
+          .map((n) => Math.round(n * 100000))
+          .join('/')
+        keys.push(key)
+        const n = new T.Vector3().fromBufferAttribute(normals, i)
+        sums.set(key, (sums.get(key) ?? new T.Vector3()).add(n))
+      }
+      sums.forEach((n) => n.normalize())
+      keys.forEach((key, i) => {
+        const n = sums.get(key)!
+        normals.setXYZ(i, n.x, n.y, n.z)
+      })
+    }
     return g
   }
 }
@@ -54,14 +74,14 @@ export function body(paint = 0x83b6d7) {
         [x, h, w * 0.958 * sign],
         [x, t - 0.045, r * sign],
         [x, t, r * 0.88 * sign],
-        [x, t + 0.014, 0],
+        [x + (i === 7 ? 0.072 : i === 6 ? 0.04 : 0), t + 0.022, 0],
       ]
     }
     for (let i = 1; i < sections.length; i++) {
       const a = panel(i - 1),
         d = panel(i)
-      const colors = [black, shade, shade, paint, light, paint, light, paint]
-      if (i >= 3 && i <= 7) colors[5] = i === 7 ? 0x182b40 : 0x23384f
+      const colors = [black, shade, paint, paint, paint, paint, paint, paint]
+      if (i >= 3 && i <= 7) colors[5] = 0x182c43
       if (i === 7 || i === 2)
         colors[6] = colors[7] = i === 7 ? 0x233951 : 0x142232
       for (let j = 0; j < 8; j++) {
@@ -79,23 +99,66 @@ export function body(paint = 0x83b6d7) {
               t * (1 - t) * ((1 - t) * u - t * v)
             )
           }) as V
-        for (let n = 0; n < 4; n++) {
-          let c = colors[j]
-          if (i === 7 && j >= 6) c = [0x30485e, 0x253d54, 0x1c3147, 0x16283a][n]
+        const sample = (t: number, u: number): V => {
+          const before = at(Math.max(j - 1, 0), t),
+            start = at(j, t),
+            end = at(j + 1, t),
+            after = at(Math.min(j + 2, 8), t)
+          return start.map((x, m) => {
+            const delta = end[m] - x
+            // Keep the side glass taut and roll the roof edges and fenders.
+            const slope = (a: number) =>
+              delta * Math.max(0, Math.min(1.7, a / (delta || 1)))
+            const left = slope((end[m] - before[m]) / 2)
+            const right = j === 7 && m === 1 ? 0 : slope((after[m] - x) / 2)
+            return (
+              x +
+              delta * u * u * (3 - 2 * u) +
+              u * (1 - u) * ((1 - u) * left - u * right)
+            )
+          }) as V
+        }
+        const rows = j === 7 ? 8 : 4
+        for (let n = 0; n < 6; n++)
+          for (let k = 0; k < rows; k++) {
+            const t = n / 6,
+              u = k / rows,
+              v = (k + 1) / rows,
+              e = (n + 1) / 6
+            const points = [
+              sample(t, u),
+              sample(e, u),
+              sample(e, v),
+              sample(t, v),
+            ]
+            const rubber =
+              (j === 5 && i === 3 && n === 0) ||
+              (i === 7 && j >= 6 && (n === 0 || n === 5))
+            b.face(
+              rubber ? black : colors[j],
+              ...(sign < 0
+                ? [points[0], points[3], points[2], points[1]]
+                : points),
+            )
+          }
+      }
+      if (i === 1 || i === 11) {
+        const edge = i === 1 ? a : d
+        const center: V = [edge[0][0], 0.42, 0]
+        for (let k = 1; k < edge.length; k++) {
+          const pts = [center, edge[k - 1], edge[k]]
           b.face(
-            c,
-            at(j, n / 4),
-            at(j, (n + 1) / 4),
-            at(j + 1, (n + 1) / 4),
-            at(j + 1, n / 4),
+            i === 1 ? black : paint,
+            ...(sign * (i === 1 ? -1 : 1) > 0 ? pts.reverse() : pts),
           )
         }
       }
-      if (i === 1) b.face(black, ...a)
-      if (i === 11) b.face(paint, ...d)
     }
     const f = (c: number, ...v: V[]) =>
-      b.face(c, ...v.map(([x, y, z]): V => [x, y, z * sign]))
+      b.face(
+        c,
+        ...(sign < 0 ? v.reverse() : v).map(([x, y, z]): V => [x, y, z * sign]),
+      )
     // Door frames, painted pillars, door cuts and handles
     for (const [x, y, t, w, r] of [
       [-1.37, 0.95, 1.36, 0.74, 0.6],
@@ -209,11 +272,11 @@ export function body(paint = 0x83b6d7) {
     // High-mounted teardrop lenses, circular reflectors and amber repeaters.
     const lens = (a: number, r: number, depth: number): V => {
       const y = Math.sin(a) * r,
-        u = Math.cos(a) * r * (1 - 0.26 * y)
+        u = Math.cos(a) * r * (1 - 0.19 * y)
       return [
-        1.617 - 0.138 * y - 0.069 * u + depth,
-        0.633 + 0.153 * y + depth * 0.45,
-        0.525 + 0.139 * u + 0.026 * y + depth * 0.46,
+        1.622 - 0.121 * y - 0.082 * u + depth,
+        0.644 + 0.15 * y + depth * 0.45,
+        0.506 + 0.135 * u + 0.044 * y + depth * 0.46,
       ]
     }
     for (let j = 0; j < 36; j++) {
@@ -228,33 +291,57 @@ export function body(paint = 0x83b6d7) {
       }
       const disc = (angle: number, r: number, off: number): V => {
         const u = Math.cos(angle) * r,
-          v = Math.sin(angle) * r - 0.13
+          v = Math.sin(angle) * r - 0.18
         return [
-          1.644 - 0.138 * v - 0.069 * u + off,
-          0.633 + 0.153 * v + off,
-          0.529 + 0.139 * u + 0.026 * v + off,
+          1.636 - 0.121 * v - 0.082 * u + off,
+          0.644 + 0.15 * v + off,
+          0.506 + 0.135 * u + 0.044 * v + off,
         ]
       }
       for (const [radius, depth, c] of [
-        [0.6, 0.002, 0x263e50],
-        [0.53, 0.005, 0xa0bdd1],
-        [0.4, 0.009, 0xf4ffff],
-        [0.16, 0.012, chrome],
+        [0.67, 0.002, 0x243546],
+        [0.6, 0.005, 0x98b1c7],
+        [0.48, 0.008, 0xe6faff],
+        [0.29, 0.011, 0x587891],
+        [0.19, 0.014, 0xffffff],
       ]) {
         f(c, disc(a, 0, depth), disc(a, radius, depth), disc(d, radius, depth))
       }
+      for (const [cx, cy, cz, radius, tint] of [
+        [1.544, 0.728, 0.572, 0.031, 0xff950a],
+        [1.68, 0.321, 0.535, 0.059, black],
+        [1.685, 0.321, 0.535, 0.041, chrome],
+        [1.691, 0.321, 0.535, 0.029, 0x62839a],
+      ]) {
+        const dot = (t: number): V => [
+          cx - 0.44 * radius * Math.cos(t),
+          cy + radius * Math.sin(t),
+          cz + radius * Math.cos(t),
+        ]
+        f(tint, [cx, cy, cz], dot(a), dot(d))
+      }
     }
+    // Mirror stalks and rear door shut line
     f(
-      0xffad29,
-      [1.539, 0.731, 0.605],
-      [1.527, 0.697, 0.664],
-      [1.484, 0.757, 0.625],
+      black,
+      [0.52, 0.823, 0.754],
+      [0.64, 0.82, 0.755],
+      [0.629, 0.9, 0.882],
+      [0.55, 0.9, 0.88],
+    )
+    f(
+      0x364e62,
+      [-1.28, 0.934, 0.79],
+      [-1.269, 0.934, 0.79],
+      [-1.23, 0.647, 0.797],
+      [-1.24, 0.647, 0.797],
     )
     // Facelift grille and bright surround
     const grille = (a: number, r: number): V => [
-      1.75 - 0.037 * Math.sin(a) ** 2,
-      0.342 + 0.149 * Math.cos(a) * r,
-      0.469 * Math.sin(a) * r,
+      1.746 - 0.027 * Math.sin(a) ** 2,
+      0.345 +
+        0.147 * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.61 * r,
+      (0.448 - 0.046 * Math.cos(a)) * Math.abs(Math.sin(a)) ** 0.63 * r,
     ]
     for (let j = 0; j < 32; j++) {
       const a = (j * Math.PI) / 32,
@@ -273,12 +360,29 @@ export function body(paint = 0x83b6d7) {
       )
     }
     f(
-      0x192530,
+      0xe0e7eb,
       [1.762, 0.296, 0],
       [1.762, 0.296, 0.233],
       [1.762, 0.392, 0.233],
       [1.762, 0.392, 0],
     )
+    // Plate lettering
+    if (sign > 0)
+      for (const [y, z, h, w] of [
+        [0.31, 0.003, 0.067, 0.012],
+        [0.31, 0.003, 0.011, 0.043],
+        [0.366, 0.003, 0.011, 0.043],
+        [0.31, -0.042, 0.067, 0.012],
+        [0.363, -0.03, 0.012, 0.01],
+      ]) {
+        f(
+          black,
+          [1.764, y, z],
+          [1.764, y, z + w],
+          [1.764, y + h, z + w],
+          [1.764, y + h, z],
+        )
+      }
     for (const y of [0.515, 0.563])
       f(
         0xf6fdff,
@@ -326,7 +430,14 @@ export function body(paint = 0x83b6d7) {
       [-1.71, 0.56, 0],
     )
   }
-  return b.geometry()
+  // Compress only the overhangs, keeping the 2.34 m axle spacing intact.
+  for (let i = 0; i < b.p.length; i += 3) {
+    const x = b.p[i]
+    if (x > 1.54) b.p[i] = 1.54 + (x - 1.54) * 0.785
+    if (x < -1.54) b.p[i] = -1.54 + (x + 1.54) * 0.92
+    b.p[i + 1] *= 1.47 / 1.492
+  }
+  return b.geometry(true)
 }
 export function rim() {
   const b = new Batch()
@@ -335,9 +446,9 @@ export function rim() {
     Math.sin(a) * r,
     z,
   ]
-  for (let i = 0; i < 30; i++) {
-    const a = (i * Math.PI) / 15,
-      h = Math.PI / 15
+  for (let i = 0; i < 60; i++) {
+    const a = (i * Math.PI) / 30,
+      h = Math.PI / 30
     b.face(
       0x151821,
       v(a, 0.296, -0.18),
@@ -347,7 +458,9 @@ export function rim() {
     )
     for (const [inner, outer, z, color] of [
       [0, 0.296, 0.001, 0x151921],
-      [0.195, 0.214, 0.005, chrome],
+      [0.251, 0.258, 0.003, 0x2d3440],
+      [0.218, 0.222, 0.004, 0x3c4656],
+      [0.195, 0.208, 0.005, chrome],
       [0, 0.18, 0.006, 0x374150],
       [0, 0.06, 0.015, chrome],
       [0, 0.032, 0.018, black],
@@ -360,13 +473,13 @@ export function rim() {
         v(a + h, inner, z),
       )
     }
-    if (i % 5 === 0)
+    if (i % 12 === 0 || i % 12 === 3)
       b.face(
         chrome,
         v(a, 0.04, 0.01),
         v(a + 0.15, 0.2, 0.01),
-        v(a + 0.38, 0.2, 0.01),
-        v(a + 0.75, 0.04, 0.01),
+        v(a + 0.266, 0.2, 0.01),
+        v(a + 0.41, 0.04, 0.01),
       )
   }
   return b.geometry()

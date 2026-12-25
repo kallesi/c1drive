@@ -71,3 +71,47 @@ test('removed custom apps reopen the picker without launching CPLink', () => {
     label: 'Choose app',
   })
 })
+
+test('C1 body stays in the five-door envelope and shares normals at the roof seam', () => {
+  const mesh = body()
+  mesh.computeBoundingBox()
+  const { min, max } = mesh.boundingBox!
+  expect(Math.abs(max.x - min.x - 3.435)).toBeLessThan(0.01)
+  // Mirror stalks extend beyond the body. Measure width at the fenders.
+  const positions = mesh.getAttribute('position')
+  let width = 0
+  for (let i = 0; i < positions.count; i++) {
+    if (positions.getY(i) < 0.7)
+      width = Math.max(width, 2 * Math.abs(positions.getZ(i)))
+  }
+  expect(Math.abs(width - 1.63)).toBeLessThan(0.03)
+  expect(Math.abs(max.y - 1.47)).toBeLessThan(0.03)
+  const p = mesh.getAttribute('position')
+  const normal = mesh.getAttribute('normal')
+  const seam = []
+  for (let i = 0; i < p.count; i++) {
+    if (Math.abs(p.getZ(i)) < 0.0001 && p.getY(i) > 1.42)
+      seam.push(normal.getZ(i))
+  }
+  expect(seam.length).toBeGreaterThan(10)
+  expect(seam.every((z) => Math.abs(z) < 0.001)).toBe(true)
+})
+import * as packed from '../src/three/packed'
+import { rim } from '../src/three/model'
+test('bundled mesh retains every triangle, normal and paint color', () => {
+  for (const [source, compressed] of [
+    [body(0xff0022), packed.body(0xff0022)],
+    [rim(), packed.rim()],
+  ]) {
+    const restored = compressed.toNonIndexed()
+    for (const key of ['position', 'normal', 'color']) {
+      const original = source.getAttribute(key).array
+      const copy = restored.getAttribute(key).array
+      expect(copy.length).toBe(original.length)
+      expect(copy.every((n, i) => n === original[i])).toBe(true)
+    }
+    expect(compressed.getAttribute('position').count).toBeLessThan(
+      source.getAttribute('position').count,
+    )
+  }
+})

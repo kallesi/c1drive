@@ -8,7 +8,7 @@ Offline landscape dashboard for a 2010 Citroën C1 1.0 12V five-door manual. Pac
 2. Launch **C1 Drive** normally first. The clock, date, car and shortcuts work without internet, Bluetooth, USB or a paired ECU. The release manifest removes internet and network state permissions. External apps have their own permissions and connectivity requirements.
 3. In **Settings → Default Home app**, select C1 Drive. Alternatively open Android Settings → Apps → Default apps → Home app. Choose the original launcher there to undo the change. Some head-unit manufacturers lock this setting. On those systems C1 Drive can still open as an ordinary app.
 4. **Apps** searches installed Android launcher activities. Choose **Edit shortcuts** or hold a tile to assign a different app. The four defaults are system settings, clock, files and calculator where available. Empty slots show **Add app**. CPLink detects a matching installed activity. Hold the top-bar button or choose Apps → Edit shortcuts → Primary app to replace CPLink with any installed app. The button adopts its name and icon. Use Restore CPLink in the picker to reset. C1 Drive does not supply CarPlay software or licensing.
-5. Under Settings, choose the accent, body paint, clock format, 2D Lite mode, speed units, gear calibration and eco arrows. Drag the 3D car to orbit or select a camera preset. If the graphics context fails to start the SVG view takes over.
+5. Under Settings, choose the accent, body paint, clock format, 2D Lite mode, speed units, gear calibration and eco arrows. The panoramic dusk scene uses only local vectors. Drag the 3D car to orbit or select Side, Top, Chase or Reset. The smooth C1 shell, window outlines, facelift lamps and alloy wheels are a hand-built approximation of the five-door model. If the graphics context fails to start the SVG view takes over.
 6. With live data the gauges and telemetry replace the clock and shortcut tiles. CPLink and the Apps menu stay available. Disconnect to return to the standalone Home layout.
 
 ## Optional diagnostics
@@ -40,3 +40,8 @@ NODE_ENV=production ./gradlew assembleRelease --max-workers=4
 ```
 
 The output is `android/app/build/outputs/apk/release/app-release.apk`. Build from the checked-in bare project. Regenerating android with prebuild --clean deletes the custom Kotlin bridge. The first dependency download needs network access on the build machine, including JitPack for the USB driver. The development signing key is excluded from Git. A new clone uses its local Android debug key, so updates over a differently signed APK may require uninstalling the old version and resetting preferences. The model and Lite illustration are generated locally from geometry and SVG. No network service is needed to drive the dashboard.
+After changing model.ts, run `node scripts/bake.mjs` with Node 24 to regenerate the indexed mesh before testing and compiling.
+
+## Battery display
+
+On the connected dashboard the Battery row shows the ELM327 supply voltage in volts to one decimal place. The bar spans 0–16 V. Amber highlights readings below 12 V or above 15 V. A running engine can show alternator output, and a dongle can introduce measurement error. This reading cannot establish battery health or a reliable state-of-charge percentage. The simulator generates example values.

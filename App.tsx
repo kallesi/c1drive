@@ -8,6 +8,7 @@ import { BottomNav } from './src/components/BottomNav'
 import { ui, Icon, bg, muted, useScale, red } from './src/components/ui'
 import { useSettings, useLive, restore } from './src/store'
 import { obd } from './src/services/obd2/OBD2Service'
+import { Panorama } from './src/components/Panorama'
 const screens = [Dashboard, LiveGraphs, FaultCodes, Settings]
 import { Clock, Dock } from './src/components/Launcher'
 export default function App() {
@@ -43,6 +44,7 @@ export default function App() {
   return (
     <View style={[ui.fill, { backgroundColor: bg }]}>
       <StatusBar hidden />
+      {tab === 0 && <Panorama />}
       <View
         style={[
           ui.between,
@@ -51,7 +53,7 @@ export default function App() {
       >
         <View style={[ui.row, { gap: 11 * s }]}>
           <Icon name="logo" color={accent} size={29 * s} />
-          <Text style={[ui.title, { fontSize: 19 * s, letterSpacing: 1.2 }]}>
+          <Text style={[ui.title, { fontSize: 19 * s, letterSpacing: 3 }]}>
             CITROËN C1
           </Text>
         </View>
@@ -64,7 +66,7 @@ export default function App() {
             <Clock />
           ) : (
             <Text style={{ color: muted, fontSize: 15 * s }}>
-              2010 / 1.0 12V / 5MT
+              2010 · 1.0 12V · 5MT
             </Text>
           )}
           <Dock home={() => set(0)} />

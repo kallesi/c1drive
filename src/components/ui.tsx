@@ -12,7 +12,7 @@ export const cyan = '#00D1FF',
   green = '#22C55E',
   amber = '#F59E0B',
   red = '#EF4444',
-  muted = '#969CAA',
+  muted = '#b5c3d6',
   card = '#141418',
   bg = '#0A0A0C'
 export function useScale() {
@@ -28,7 +28,7 @@ export const ui = StyleSheet.create({
   },
   center: { alignItems: 'center', justifyContent: 'center' },
   fill: { flex: 1 },
-  panel: { backgroundColor: card, borderRadius: 18, overflow: 'hidden' },
+  panel: { backgroundColor: '#111925e8', borderRadius: 21, overflow: 'hidden' },
   title: { color: 'white', fontWeight: '600', fontSize: 21 },
   label: { color: muted, fontSize: 13 },
   number: { fontVariant: ['tabular-nums'], color: 'white', fontWeight: '500' },
@@ -61,10 +61,10 @@ export function Button({
               ? accent + '22'
               : danger
                 ? '#411d22'
-                : '#23242b',
+                : '#26364de6',
           paddingHorizontal: 13 * s,
           minHeight: Math.max(36, 38 * s),
-          borderRadius: 10,
+          borderRadius: 24,
           opacity: disabled ? 0.5 : 1,
         },
       ]}

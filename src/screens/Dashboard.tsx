@@ -24,14 +24,25 @@ export function Dashboard({ connect }: { connect?: () => void } = {}) {
           <RpmArc />
         </View>
       )}
-      <View style={[ui.panel, { flex: 41 }]}>
+      <View style={[{ flex: online ? 41 : 52 }]}>
         <View
           style={[
             ui.between,
             { paddingHorizontal: 15 * s, paddingTop: 12 * s },
           ]}
         >
-          <View style={[ui.row, { gap: 7 * s }]}>
+          <View
+            style={[
+              ui.row,
+              {
+                gap: 7 * s,
+                opacity: online ? 1 : 0,
+                backgroundColor: '#0a172bbb',
+                padding: 8 * s,
+                borderRadius: 18,
+              },
+            ]}
+          >
             <View
               style={{
                 width: 7 * s,
