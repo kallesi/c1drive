@@ -12,6 +12,6 @@ The Kotlin renderer reads compact mesh files from native/app/src/main/assets. To
 
 ## 2.1 studio rendering and controls
 
-Version 2.1.1 uses AI-generated studio illustrations for the three-door and five-door C1, Aygo and 107. These are approximations, and trim details may differ from a particular vehicle. Paint and contact shadows are applied on the device. The interactive views continue to use the credited 3DDomino mesh. The Blender script in native/tools produced the older 2.1.0 artwork.
+Version 2.1.2 uses AI-generated studio illustrations for the three-door and five-door C1, Aygo and 107. These are approximations, and trim details may differ from a particular vehicle. Paint and contact shadows are applied on the device. The interactive views continue to use the credited 3DDomino mesh. The Blender script in native/tools produced the older 2.1.0 artwork.
 
 The Android Auto glyph is from [Simple Icons 11.15.0](https://github.com/simple-icons/simple-icons/blob/11.15.0/icons/androidauto.svg). Android Auto and CarPlay are trademarks of Google and Apple respectively. The launcher provides shortcuts to third-party apps and is independent of those brands.

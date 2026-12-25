@@ -66,7 +66,7 @@ class MainActivity:Activity(){
     private var data=DoubleArray(9){Double.NaN}
     private val history=ArrayDeque<DoubleArray>()
     private var lastSample=0L
-    private var adapter:Adapter?=null
+    @Volatile private var adapter:Adapter?=null
     private val workers=Executors.newCachedThreadPool()
     private val gauge by lazy { FloatingGauge(this){pulse()} }
     private var visible=false
@@ -77,7 +77,27 @@ class MainActivity:Activity(){
     private var apps=listOf<App>()
     private val names=listOf("Speed","Engine speed","Coolant","Battery","Load","Throttle","Intake","Short trim","Long trim")
     private val units get()=listOf(if(on("mph"))"mph" else "km/h","rpm","°C","V","%","%","°C","%","%")
-    private val live get()=mode!="Offline"
+    private val diagnostics get()=Diagnostics(prefs.getString("diagnostics",null))
+    private val enabled get()=on("diagnostics")
+    private val live get()=enabled && mode!="Offline"
+
+    private fun setDiagnostics(active:Boolean){
+        if(active==enabled)return
+        put("diagnostics",active.toString())
+        if(active){
+            render()
+            return
+        }
+        pendingMode=""
+        scanStop?.invoke()
+        scanStop=null
+        usbReceiver?.let{unregisterReceiver(it)}
+        usbReceiver=null
+        speedStamp=0
+        lastData=0
+        graphIndex=0
+        connect("Offline","")
+    }
     private fun value(i:Int):String{
         val n=if(i==0)roadSpeed() else data[i]
         if(!n.isFinite())return "—"
@@ -115,7 +135,7 @@ class MainActivity:Activity(){
                 render()
             }
         }
-        if(on("auto") && get("mode") in listOf("BLE","USB","Classic") && get("address").isNotEmpty())
+        if(diagnostics.reconnect(on("auto"),get("mode"),get("address")))
             connect(get("mode"),get("address"))
     }
     override fun onWindowFocusChanged(focus:Boolean){
@@ -155,7 +175,7 @@ class MainActivity:Activity(){
     }
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);go("Drive")}
     override fun onBackPressed(){if(page!="Drive")go("Drive") else if(!intent.hasCategory(Intent.CATEGORY_HOME))moveTaskToBack(true)}
-    private fun go(next:String){page=next;render()}
+    private fun go(next:String){page=if(diagnostics.allows(next))next else "Drive";render()}
     private fun toast(msg:String)=Toast.makeText(this,msg,Toast.LENGTH_SHORT).show()
     private fun dp(n:Int)=(n*scale).roundToInt()
     private fun box(fill:Int,r:Int=20,border:Int=0)=GradientDrawable().apply{
@@ -223,7 +243,7 @@ class MainActivity:Activity(){
     }
     private fun launch(i:Int){
         val app=shortcut(i)?:return pick(i)
-        if(startApp(app) && i==0 && on("overlay"))gauge.show("#%06X".format(accent and 0xffffff),on("hours12"))
+        if(startApp(app) && i==0 && on("overlay"))gauge.show("#%06X".format(accent and 0xffffff),on("hours12"),enabled)
     }
     private fun choose(title:String,choices:List<String>,action:(Int)->Unit){
         AlertDialog.Builder(this).setTitle(title).setItems(choices.toTypedArray()){_,n->action(n)}.setNegativeButton("Cancel",null).show()
@@ -273,7 +293,7 @@ class MainActivity:Activity(){
                 !codes.isNullOrEmpty() -> "Fault detected"
                 else -> ""
             }
-            link.text=listOf(if(live)mode else "OBD",alert.ifEmpty{status}).filter{it.isNotBlank()}.joinToString("   ·   ")
+            link.text=if(!enabled)"" else listOf(if(live)mode else "OBD",alert.ifEmpty{status}).filter{it.isNotBlank()}.joinToString("   ·   ")
             link.setTextColor(if(alert!="")warning else if(live)highlight else secondary)
             speed.text=value(0)
             source.text=units[0]+"   ·   "+speedSource()
@@ -362,9 +382,10 @@ class MainActivity:Activity(){
         key.setOnLongClickListener{pick(0);true}
         place(key,if(right)800 else 22,y,202,h)
         val origin=if(right)22 else 232
-        val buttons=listOf("Apps","Drive","Graphs","Faults","Clock","Files","Calculator","Controls","Settings","Preferences")
+        val buttons=diagnostics.dock
+        val step=770/buttons.size
         buttons.forEachIndexed{i,name->
-            val slot=i-3
+            val slot=i-buttons.indexOf("Clock")+1
             val isShortcut=slot in 1..3
             val selected=page==name
             val col=when{
@@ -393,7 +414,7 @@ class MainActivity:Activity(){
                 }
             }
             if(isShortcut)row.setOnLongClickListener{pick(slot);true}
-            place(row,origin+i*77,y,75,h)
+            place(row,origin+i*step,y,step-2,h)
         }
     }
     private fun render(){
@@ -425,7 +446,7 @@ class MainActivity:Activity(){
                 !codes.isNullOrEmpty() -> "Fault detected"
                 else -> ""
             }
-            statusBar.text=listOfNotNull(if((page!="Drive" || live) && alert=="")clock() else null,if(live)mode else "OBD",if(alert!="" || live && status=="Demo")"" else status,alert).filter{it.isNotBlank()}.joinToString("   ·   ")
+            statusBar.text=if(!enabled){if(page=="Drive")"" else clock()}else listOfNotNull(if((page!="Drive" || live) && alert=="")clock() else null,if(live)mode else "OBD",if(alert!="" || live && status=="Demo")"" else status,alert).filter{it.isNotBlank()}.joinToString("   ·   ")
             statusBar.setTextColor(if(alert!="")warning else if(live)accent else pale)
         }
         when(page){
@@ -554,7 +575,7 @@ class MainActivity:Activity(){
             gpsSpeed=if(fix.speed<.9f)0.0 else fix.speed.toDouble()
             if(!hasObdSpeed() && mode!="Simulator"){
                 trip.sample(stamp,now,gpsSpeed,fix.accuracy)
-                if(!live)recordHistory(now)
+                if(enabled && !live)recordHistory(now)
             }
             updates.forEach{it()}
         }
@@ -730,9 +751,12 @@ class MainActivity:Activity(){
         slider(162,"Brightness",100,if(current<0)60 else (current*100).toInt()){
             put("light",(it.coerceAtLeast(5)/100f).toString());put("dim","false");brightness()
         }
-        listOf("Trip","Wi-Fi","Bluetooth",if(on("dim"))"Day" else "Night","OBD","Track info").forEachIndexed{i,name->
-            button(txt(name,52+i*155,238,145,67,16,night,true,Gravity.CENTER),accent){
-                when(i){
+        val actions=listOf("Trip","Wi-Fi","Bluetooth",if(on("dim"))"Day" else "Night","OBD","Track info")
+        val shown=actions.filter{enabled || it!="OBD"}
+        shown.forEachIndexed{i,name->
+            val step=930/shown.size
+            button(txt(name,52+i*step,238,step-10,67,16,night,true,Gravity.CENTER),accent){
+                when(actions.indexOf(name)){
                     0->go("Trip")
                     1->open(Intent(Settings.ACTION_WIFI_SETTINGS))
                     2->open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
@@ -811,6 +835,21 @@ class MainActivity:Activity(){
         val palette=listOf("#328AFF","#12B9BD","#29A56B","#B388FF","#E4464B","#F49B38","#EBEFF5","#555F73","#1D232D")
         val layouts=listOf("Dark","Light","Wide")
         row("Home layout",layouts,layouts.indexOf(get("layout","Dark"))){put("layout",layouts[it]);render()}
+        row("OBD2 diagnostics",listOf("Off","On"),if(enabled)1 else 0){setDiagnostics(it==1)}
+        if(enabled){
+            row("OBD connection",listOf(mode,"Choose source")){sources()}
+            if(mode=="Simulator")run{
+                row("Overheat simulation",listOf("Off","On"),if(hot)1 else 0){hot=it==1;codes=if(hot)listOf("P0217") else emptyList();render()}
+            }
+            toggle("Auto-connect","auto")
+            val rates=listOf("9600","38400","57600","115200")
+            row("USB baud",rates,rates.indexOf(get("baud","38400"))){put("baud",rates[it]);render()}
+            toggle("Shift hints","noEco",listOf("On","Off"))
+            val ratio=get("scale","1").toDouble()
+            row("Gear calibration",listOf("− 1%","Reset · ${(ratio*100).roundToInt()}%","+ 1%")){
+                put("scale",(if(it==1)1.0 else (ratio+(it-1)*.01).coerceIn(.75,1.25)).toString());render()
+            }
+        }
         row("Shortcut position",listOf("Left","Right"),if(on("right"))1 else 0){put("right",(it==1).toString());render()}
         toggle("Time format","hours12",listOf("24-hour","12-hour · AM/PM"))
         val styles=PrimaryStyle.values()
@@ -820,7 +859,7 @@ class MainActivity:Activity(){
         }
         val selected=shortcut(0)?.name ?: if(get("app0").isBlank())"Auto · no receiver" else "App unavailable"
         row("Primary app",listOf(selected,"Choose app")){pick(0)}
-        row("GPS fallback",listOf("Off","Automatic"),if(on("noGPS"))0 else 1){
+        row(if(enabled)"GPS fallback" else "GPS speed",listOf("Off","Automatic"),if(on("noGPS"))0 else 1){
             put("noGPS",(it==0).toString())
             handler.removeCallbacks(tick);handler.post(tick)
             if(it==0)gpsStop() else if(precise)gpsStart() else askGPS()
@@ -838,27 +877,15 @@ class MainActivity:Activity(){
             put("theme",if(it==0)"" else get("paint","#328AFF"));render()
         }
         row("Theme color",palette.map{""},palette.indexOf(get("theme")),palette){put("theme",palette[it]);render()}
-        row("OBD connection",listOf(mode,"Choose source")){sources()}
-        if(mode=="Simulator")run{
-            row("Overheat simulation",listOf("Off","On"),if(hot)1 else 0){hot=it==1;codes=if(hot)listOf("P0217") else emptyList();render()}
-        }
-        toggle("Auto-connect","auto")
-        val rates=listOf("9600","38400","57600","115200")
-        row("USB baud",rates,rates.indexOf(get("baud","38400"))){put("baud",rates[it]);render()}
         toggle("Speed units","mph",listOf("km/h","mph"))
         toggle("Vehicle view","lite",listOf("Interactive 3D","Fixed side"))
-        toggle("Shift hints","noEco",listOf("On","Off"))
-        val ratio=get("scale","1").toDouble()
-        row("Gear calibration",listOf("− 1%","Reset · ${(ratio*100).roundToInt()}%","+ 1%")){
-            put("scale",(if(it==1)1.0 else (ratio+(it-1)*.01).coerceIn(.75,1.25)).toString());render()
-        }
-        row("Floating gauge",listOf("Off","On"),if(on("overlay"))1 else 0){
+        row(if(enabled)"Floating gauge" else "Floating clock",listOf("Off","On"),if(on("overlay"))1 else 0){
             put("overlay",(it==1).toString());render()
             if(it==1 && !Settings.canDrawOverlays(this))open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")))
         }
         row("Dock apps",(1..3).map{shortcut(it)?.name?:"Slot $it"}){pick(it+1)}
         row("Default launcher",listOf("Android Home settings")){open(Intent(Settings.ACTION_HOME_SETTINGS))}
-        row("C1 Drive   2.1.1",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
+        row("C1 Drive   2.1.2",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
     }
     private fun info(title:String,message:String){
         AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show()
@@ -920,6 +947,7 @@ class MainActivity:Activity(){
     private var pendingMode=""
     private var usbReceiver:BroadcastReceiver?=null
     private fun sources(){
+        if(!enabled)return
         val choices=listOf("Offline","Simulator","USB","Classic","BLE")
         choose("OBD source",choices){index->
             val source=choices[index]
@@ -927,6 +955,7 @@ class MainActivity:Activity(){
         }
     }
     private fun usbList(){
+        if(!enabled)return
         val manager=getSystemService(UsbManager::class.java)
         val devices=UsbSerialProber.getDefaultProber().findAllDrivers(manager).map{it.device}
         if(devices.isEmpty())return toast("No supported USB serial adapter")
@@ -951,6 +980,7 @@ class MainActivity:Activity(){
         }
     }
     private fun radio(source:String){
+        if(!enabled)return
         val required=if(Build.VERSION.SDK_INT>=31)arrayOf("android.permission.BLUETOOTH_CONNECT","android.permission.BLUETOOTH_SCAN")
             else arrayOf("android.permission.ACCESS_FINE_LOCATION")
         if(required.any{checkSelfPermission(it)!=PackageManager.PERMISSION_GRANTED}){
@@ -985,9 +1015,11 @@ class MainActivity:Activity(){
             if(visible){handler.removeCallbacks(tick);handler.post(tick)}
             return
         }
+        if(!enabled || pendingMode.isEmpty())return
         if(code==42 && results.isNotEmpty() && results.all{it==0})radio(pendingMode) else toast("Bluetooth permission needed")
     }
     private fun connect(source:String,id:String){
+        if(!enabled && source!="Offline")return
         trip.pause()
         val previous=adapter
         adapter=null
@@ -1001,10 +1033,10 @@ class MainActivity:Activity(){
         render()
         workers.execute{
             previous?.close()
-            if(next!=null)try{
+            if(next!=null && enabled && adapter===next)try{
                 next.run(source,id,get("baud","38400").toInt()){sample,trouble,note,sampledAt->
                     runOnUiThread{
-                        if(adapter===next){
+                        if(enabled && adapter===next){
                             if(status=="Connecting"){put("mode",source);put("address",id)}
                             status=note.ifBlank{if(sample.all{it.isNaN()})"No ECU data" else "Live"}
                             codes=trouble;publish(sample,sampledAt)
@@ -1013,7 +1045,7 @@ class MainActivity:Activity(){
                 }
             }catch(e:Exception){
                 runOnUiThread{
-                    if(adapter===next){
+                    if(enabled && adapter===next){
                         adapter=null;mode="Offline";status="Disconnected"
                         data.fill(Double.NaN);codes=null;render()
                         toast(e.message?:"Connection lost")
@@ -1037,6 +1069,7 @@ class MainActivity:Activity(){
         }
     }
     private fun pulse(){
+        if(!enabled)return
         if(mode=="Simulator")publish(Engine.simulate(SystemClock.elapsedRealtime()/1000.0,hot))
         if(live && SystemClock.elapsedRealtime()-lastData<3000)
             gauge.update(value(0)+" "+units[0],(if(mode=="Simulator")"Demo · " else "")+value(1)+" rpm   "+value(2)+" °C")

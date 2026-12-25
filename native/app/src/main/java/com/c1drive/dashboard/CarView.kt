@@ -42,7 +42,7 @@ class CarView(context: android.content.Context) : View(context) {
         render()
     }
 
-    private fun studio(state:Pose):Bitmap {
+    private fun studio(state:Pose,w:Int,h:Int):Bitmap {
         val five = state.doors == "5"
         val crop = StudioFrame.forCar(state.model, five)
         // Decode one body style only. The C1 antenna and front tire overlap
@@ -67,7 +67,7 @@ class CarView(context: android.content.Context) : View(context) {
         }
         val palette = Illustration(state.paint)
         val line = IntArray(image.width)
-        val belt = image.height * 45 / 100
+        val belt = image.height * 41 / 100
         for (row in 0 until image.height) {
             image.getPixels(line,0,line.size,0,row,line.size,1)
             for (i in line.indices) {
@@ -76,8 +76,13 @@ class CarView(context: android.content.Context) : View(context) {
             }
             image.setPixels(line,0,line.size,0,row,line.size,1)
         }
-        // Generate a filtered half-size level for compact dashboards.
-        image.setHasMipMap(true)
+        // A 2:1 prefilter removes subpixel highlights before the final
+        // bilinear scale. Keep full resolution on large displays.
+        if (min(w.toFloat()/image.width,h.toFloat()/image.height) <= .5f) {
+            val result=Bitmap.createScaledBitmap(image,image.width/2,image.height/2,true)
+            image.recycle()
+            return result
+        }
         return image
     }
 
@@ -90,7 +95,7 @@ class CarView(context: android.content.Context) : View(context) {
         cached?.takeIf{it.first==key}?.let{frame=it.second;invalidate();return}
         busy = true
         worker.execute {
-            val image=if(state.yaw==.535f && state.pitch==.165f)studio(state) else {
+            val image=if(state.yaw==.535f && state.pitch==.165f)studio(state,w,h) else {
                 val engine = renderer ?: Rasterizer(context.assets).also { renderer = it }
                 val scale = min(1.5f, 768f / max(w, h))
                 engine.draw(state,max(1,(w*scale).toInt()),max(1,(h*scale).toInt()))
@@ -127,7 +132,8 @@ class CarView(context: android.content.Context) : View(context) {
                 val car = StudioFrame.forCar(current.model, current.doors == "5")
                 canvas.save()
                 canvas.translate(dx.toFloat(), dy.toFloat())
-                canvas.scale(factor, factor)
+                val unit=bitmap.width*factor/StudioFrame.WIDTH
+                canvas.scale(unit, unit)
                 val centerY = (car.frontY + car.rearY) * .5f - 42f
                 pool(620f,centerY,614f,.215f)
                 pool(585f,centerY + 16f,516f,.14f)

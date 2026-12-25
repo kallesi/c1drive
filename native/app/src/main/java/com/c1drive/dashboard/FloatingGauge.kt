@@ -26,6 +26,7 @@ class FloatingGauge(private val context: Context, private val pulse: () -> Unit)
     private var window: View? = null
     private var main: TextView? = null
     private var detail: TextView? = null
+    private var diagnostics = false
     private var updated = 0L
     private var format = "HH:mm"
     private val tick = object : Runnable {
@@ -34,7 +35,7 @@ class FloatingGauge(private val context: Context, private val pulse: () -> Unit)
             if (!Settings.canDrawOverlays(context)) { hide(); return }
             if (SystemClock.elapsedRealtime() - updated > 3000) {
                 main?.text = SimpleDateFormat(format, Locale.getDefault()).format(Date())
-                detail?.text = "No live data"
+                detail?.text = if(diagnostics) "No live data" else SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date())
             }
             pulse()
             handler.postDelayed(this, 400)
@@ -58,7 +59,8 @@ class FloatingGauge(private val context: Context, private val pulse: () -> Unit)
 
     @SuppressLint("ClickableViewAccessibility")
     @Suppress("DEPRECATION")
-    fun show(accent: String, hours12: Boolean) {
+    fun show(accent: String, hours12: Boolean, diagnostics:Boolean) {
+        this.diagnostics=diagnostics
         hide()
         if (!Settings.canDrawOverlays(context)) return
         format = if (hours12) "hh:mm a" else "HH:mm"

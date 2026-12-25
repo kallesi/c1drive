@@ -1,12 +1,14 @@
-# C1 Drive 2.1.1
+# C1 Drive 2.1.2
 
 A native Kotlin home screen and OBD2 dashboard for Android 6+ head units. The launcher works offline with no adapter, account or Bluetooth connection. The app requests no internet permission.
 
-[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.1.1/C1-Drive-2.1.1.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.1.1)
+[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.1.2/C1-Drive-2.1.2.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.1.2)
 
 ![Citroën C1 offline home](docs/screenshots/native-home.png)
 
-The status strip is read-only so Android can use the top edge. Controls, Settings and Prefs are in the bottom dock. **Dark** is the default home layout. Select **Prefs → Home layout** for **Light** or **Wide**. In the split layouts, the right panel shows trip totals and three long-press shortcuts offline. Connecting OBD or starting the simulator replaces these with live readings. Other pages keep the dark theme.
+[Compare all nine vehicle colors](#vehicle-colors)
+
+The status strip is read-only so Android can use the top edge. Controls, Settings and Prefs are in the bottom dock. **Dark** is the default home layout. Select **Prefs → Home layout** for **Light** or **Wide**. In the split layouts, the right panel shows trip totals and three long-press shortcuts offline. With **Prefs → OBD2 diagnostics** enabled, connecting an adapter or starting the simulator replaces these with live readings. Other pages keep the dark theme.
 
 | GPS speed and road motion | Quick controls |
 | --- | --- |
@@ -14,7 +16,30 @@ The status strip is read-only so Android can use the top edge. Controls, Setting
 
 | Light home | Wide home |
 | --- | --- |
-| ![Light layout](docs/screenshots/light.png) | ![Wide layout](docs/screenshots/wide.png) |
+| ![Light layout](docs/screenshots/light.png) | ![Red C1 in Wide layout](docs/screenshots/paint-red.png) |
+
+## Vehicle colors
+
+Choose **Prefs → Paint** to change the car. **Background → Match car** follows the paint color, while **Independent** lets you choose a separate theme. These screenshots show the five-door C1 in **Wide** with the matching background. Tap any screenshot to see it full size.
+
+| Blue | Teal | Green |
+| --- | --- | --- |
+| ![Blue C1](docs/screenshots/wide.png) | ![Teal C1](docs/screenshots/paint-teal.png) | ![Green C1](docs/screenshots/paint-green.png) |
+
+| Violet | Red | Orange |
+| --- | --- | --- |
+| ![Violet C1](docs/screenshots/paint-violet.png) | ![Red C1](docs/screenshots/paint-red.png) | ![Orange C1](docs/screenshots/paint-orange.png) |
+
+| Pearl silver | Slate | Black |
+| --- | --- | --- |
+| ![Silver C1](docs/screenshots/paint-white.png) | ![Slate C1](docs/screenshots/paint-slate.png) | ![Black C1](docs/screenshots/paint-black.png) |
+
+<details>
+<summary>Show paint and background settings</summary>
+
+![Paint swatches and background options in Prefs](docs/screenshots/paint-settings.png)
+
+</details>
 
 ## Speed and trips
 
@@ -33,7 +58,7 @@ Screenshots use a 1024 × 600 Android emulator and injected GPS readings.
 2. Open C1 Drive and test **Settings** (Android) and **Prefs** (C1 Drive). Select **Prefs → Default launcher** if you want Home to open C1 Drive. Some factory units restrict this setting.
 3. **Prefs → Button style** selects CarPlay, Android Auto, App icon or Text only. Long-press the large dock key or use **Primary app** to choose its launch target independently. Automatic detection looks for CPLink by default and common compatible receivers in Android Auto mode. A compatible receiver app and hardware are required. Changing the label does not change the receiver’s protocol.
 4. In **Prefs**, choose the shortcut side, vehicle, door count and paint. **Time format → 12-hour · AM/PM** changes the home clock, status clock and floating clock. The backdrop and controls follow the paint unless you pick a separate theme color. Drag the vehicle to orbit or select a view. Fixed side mode locks the view. Tap **Reset** to return to the illustration.
-5. The optional floating gauge needs Android's display-over-other-apps permission. It follows the primary shortcut until dismissed or you return home.
+5. The optional floating clock (a gauge with diagnostics enabled) needs Android's display-over-other-apps permission. It follows the primary shortcut until dismissed or you return home.
 
 ![C1 Drive Preferences](docs/screenshots/native-preferences.png)
 
@@ -45,9 +70,17 @@ Use the Music card for previous, play/pause and next. Tap its title to open your
 
 ## Diagnostics
 
+Diagnostics are off by default, including on upgrade from 2.1.1. Turn on **Prefs → OBD2 diagnostics** to reveal the adapter settings, Graphs and Faults. Switching it off ends the adapter session, clears the current readings and restores the standard dock. GPS speed and trips work independently.
+
+| Diagnostics enabled | Simulator readings |
+| --- | --- |
+| ![Adapter settings](docs/screenshots/diagnostics-enabled.png) | ![Simulated engine readings](docs/screenshots/simulator.png) |
+
 Use **Controls → OBD** or **Prefs → OBD connection**. Simulator is explicitly labeled. Pair Classic adapters in Android Settings first. BLE scans nearby devices. USB requires host support and a compatible serial ELM327 adapter. Match the baud rate in Preferences. Adapter availability varies by head unit.
 
 Tap a reading for offline guidance referencing the 2010 C1 handbook. Gear and shift suggestions are estimates for the 1.0 manual. Battery shows adapter supply voltage, not a charge percentage. Live graphs retain up to 120 samples. Clearing codes resets readiness and freeze frames. Only clear with ignition on, engine off and vehicle stationary. Use the factory instruments and warning lamps.
+
+[Dealership pilot checklist](docs/deployment.md) covers installation, hardware testing, signing and handover.
 
 ## Build the native app
 
@@ -60,6 +93,6 @@ cd native
 
 Output is `native/app/build/outputs/apk/release/app-release.apk`. Distribution builds use the existing development signing certificate for upgrade compatibility. A local build uses the local debug key unless you provide the original signing key. Keys are excluded from Git.
 
-The [native project](native/) runs without Node, Expo, Hermes or a game engine. It uses Android Views, Canvas and an on-demand CPU rasterizer with a single cached frame. The default view uses six AI-generated vehicle illustrations stored locally. Tap **Reset** to return to the detailed view after rotating the car. Dragging or selecting other cameras switches to a simplified interactive mesh. Wheels are static. Only the road and scenery animate. Offline guides and vehicle data ship with the APK. The old TypeScript and Expo project is retained for reference and mesh regeneration. See [1.1.1](https://github.com/kallesi/c1drive/tree/v1.1.1) for the previous Android implementation.
+The [native project](native/) runs without Node, Expo, Hermes or a game engine. It uses Android Views, Canvas and an on-demand CPU rasterizer with a single cached frame. The default view uses six AI-generated studio illustrations with local paint and light adjustments. Tap **Reset** to return to the illustrated view after rotating the car. Dragging or selecting other cameras switches to a simplified interactive mesh. Wheels are static. Only the road and scenery animate. Offline guides and vehicle data ship with the APK. The old TypeScript and Expo project is retained for reference and mesh regeneration. See [1.1.1](https://github.com/kallesi/c1drive/tree/v1.1.1) for the previous Android implementation.
 
 Independent project. See [model and trademark credits](ATTRIBUTION.md).
