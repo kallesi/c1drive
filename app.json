@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "C1 Drive",
+    "icon": "./assets/icon.png",
+    "slug": "c1-drive",
+    "version": "1.0.0",
+    "orientation": "landscape",
+    "newArchEnabled": false,
+    "androidStatusBar": { "hidden": true },
+    "androidNavigationBar": { "visible": "immersive" },
+    "android": {
+      "package": "com.c1drive.dashboard",
+      "permissions": [
+        "BLUETOOTH",
+        "BLUETOOTH_ADMIN",
+        "BLUETOOTH_SCAN",
+        "BLUETOOTH_CONNECT",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "splash": { "backgroundColor": "#0A0A0C" }
+  }
+}
