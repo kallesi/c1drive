@@ -5,6 +5,30 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioTest {
+    @Test fun everyShowroomModelHasMatchingTransparentFloorView() {
+        for(model in listOf("C1","107","Aygo")) for(style in listOf("three","five")){
+            for(floor in listOf(false,true)){
+                val suffix=if(floor)"Floor" else ""
+                val file=File("src/main/assets/showroom/$model$style$suffix.webp")
+                val bytes=file.inputStream().use{stream->ByteArray(30).also{java.io.DataInputStream(stream).readFully(it)}}
+                assertEquals("WEBPVP8X",String(bytes,8,8))
+                assertTrue(bytes[20].toInt() and 16 != 0)
+                fun dimension(at:Int)=1+(bytes[at].toInt() and 255)+256*(bytes[at+1].toInt() and 255)
+                assertEquals(if(floor)624 else 1248,dimension(24))
+                assertEquals(if(floor)384 else 768,dimension(27))
+            }
+        }
+    }
+
+    @Test fun cameraFitsEveryOrientation() {
+        for(yaw in 0..360 step 5) for(pitch in 0..90 step 5){
+            val pose=Pose(Math.toRadians(yaw.toDouble()).toFloat(),Math.toRadians(pitch.toDouble()).toFloat(),"C1","5",0)
+            val k=pose.projection(545,318)
+            assertTrue(k in 65f..139f)
+            assertEquals(2*k,pose.projection(1090,636),.001f)
+        }
+    }
+
     @Test fun artworkFitsAndTiresTouchShadows() {
         for (model in listOf("C1","Aygo","107")) {
             // Android restricts the compile classpath. Read PNG alpha via the test JVM.

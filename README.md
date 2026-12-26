@@ -1,4 +1,4 @@
-# C1 Drive 2.1.2
+# C1 Drive 2.2.0
 
 I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive**. It started with my own Citroën C1 and a simple goal of making an aftermarket Android screen feel like it came with the car.
 
@@ -6,13 +6,23 @@ I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive*
 
 C1 Drive is a native Kotlin home screen and OBD2 dashboard for Android 6+ head units. The launcher works offline with no adapter, account or Bluetooth connection. The app requests no internet permission.
 
-[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.1.2/C1-Drive-2.1.2.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.1.2)
+[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.2.0/C1-Drive-2.2.0.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.2.0)
 
 ![Citroën C1 offline home](docs/screenshots/native-home.png)
 
 [Compare all nine vehicle colors](#vehicle-colors)
 
-The status strip is read-only so Android can use the top edge. Controls, Settings and Prefs are in the bottom dock. **Dark** is the default home layout. Select **Prefs → Home layout** for **Light** or **Wide**. In the split layouts, the right panel shows trip totals and three long-press shortcuts offline. With **Prefs → OBD2 diagnostics** enabled, connecting an adapter or starting the simulator replaces these with live readings. Other pages keep the dark theme.
+The status strip is read-only so Android can use the top edge. Controls, Settings and Prefs are in the bottom dock. **Dark** is the default home layout. Select **Prefs → Home layout** for **Light** or **Wide**. With diagnostics off, Dark and Light center the car on a softly lit background between GPS speed and trip totals. Long-press Phone, Radio or Camera to change the shortcuts below the car. Tap **3D** to return to the high-resolution front three-quarter view with satin paint, dark glass and a floor reflection. Tap **Side** for the [full side profile](docs/screenshots/showroom-side.png). **Wide** retains the original panoramic layout.
+
+Turning on **Prefs → OBD2 diagnostics** restores the split dashboard in Dark and Light. Connecting an adapter or starting the simulator replaces the trip panel with live readings. Other pages keep the dark theme.
+
+## See it in motion
+
+The GIFs show emulator frames with simulated GPS and trip data. Playback is timed for preview and does not measure head unit frame rates.
+
+| Driving | Orbit |
+| --- | --- |
+| ![Animated GPS speed and road](docs/screenshots/drive.gif) | ![Interactive camera sweep](docs/screenshots/orbit.gif) |
 
 | GPS speed and road motion | Quick controls |
 | --- | --- |
@@ -61,7 +71,7 @@ Screenshots use a 1024 × 600 Android emulator and injected GPS readings.
 1. While parked, connect the head unit to Wi-Fi or a phone hotspot. Download the APK in the head unit’s browser. Allow installation from that browser if Android asks, then turn the permission off again.
 2. Open C1 Drive and test **Settings** (Android) and **Prefs** (C1 Drive). Select **Prefs → Default launcher** if you want Home to open C1 Drive. Some factory units restrict this setting.
 3. **Prefs → Button style** selects CarPlay, Android Auto, App icon or Text only. Long-press the large dock key or use **Primary app** to choose its launch target independently. Automatic detection looks for CPLink by default and common compatible receivers in Android Auto mode. A compatible receiver app and hardware are required. Changing the label does not change the receiver’s protocol.
-4. In **Prefs**, choose the shortcut side, vehicle, door count and paint. **Time format → 12-hour · AM/PM** changes the home clock, status clock and floating clock. The backdrop and controls follow the paint unless you pick a separate theme color. Drag the vehicle to orbit or select a view. Fixed side mode locks the view. Tap **Reset** to return to the illustration.
+4. In **Prefs**, choose the shortcut side, vehicle, door count and paint. **Time format → 12-hour · AM/PM** changes the home clock, status clock and floating clock. The backdrop and controls follow the paint unless you pick a separate theme color. Drag the vehicle to orbit or select a view. Fixed side mode locks the view. Tap **3D** (or **Reset** in Wide and diagnostics) to return to the default camera.
 5. The optional floating clock (a gauge with diagnostics enabled) needs Android's display-over-other-apps permission. It follows the primary shortcut until dismissed or you return home.
 
 ![C1 Drive Preferences](docs/screenshots/native-preferences.png)
@@ -97,6 +107,6 @@ cd native
 
 Output is `native/app/build/outputs/apk/release/app-release.apk`. Distribution builds use the existing development signing certificate for upgrade compatibility. A local build uses the local debug key unless you provide the original signing key. Keys are excluded from Git.
 
-The [native project](native/) runs without Node, Expo, Hermes or a game engine. It uses Android Views, Canvas and an on-demand CPU rasterizer with a single cached frame. The default view uses six AI-generated studio illustrations with local paint and light adjustments. Tap **Reset** to return to the illustrated view after rotating the car. Dragging or selecting other cameras switches to a simplified interactive mesh. Wheels are static. Only the road and scenery animate. Offline guides and vehicle data ship with the APK. The old TypeScript and Expo project is retained for reference and mesh regeneration. See [1.1.1](https://github.com/kallesi/c1drive/tree/v1.1.1) for the previous Android implementation.
+The [native project](native/) runs without Node, Expo, Hermes or a game engine. It uses Android Views, Canvas and an on-demand CPU rasterizer with a single cached frame. The standard Dark and Light layouts use the [credited C1 model](ATTRIBUTION.md). The default view combines a 1248 × 768 render and a separate view from below the floor, both rendered offline in Blender. For 1024 × 600 units, the app prefilters the body to 624 × 384. Dragging uses the simplified mesh at up to 480 pixels across, followed by a supersampled render up to 1088 pixels across on release. The app caches the current image until the view changes. Wide and diagnostics retain the six AI-generated studio illustrations for their Reset view. Dragging switches those layouts to the interactive mesh. Wheels are static. Only the road and scenery animate. Offline guides and vehicle data ship with the APK. The old TypeScript and Expo project is retained for reference and mesh regeneration. See [1.1.1](https://github.com/kallesi/c1drive/tree/v1.1.1) for the previous Android implementation.
 
 Independent project. See [model and trademark credits](ATTRIBUTION.md).

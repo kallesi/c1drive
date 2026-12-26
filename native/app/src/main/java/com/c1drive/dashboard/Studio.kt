@@ -50,6 +50,9 @@ class Glyph(ctx:Context,val icon:String,val color:Int):View(ctx){
         fun box(x:Int,y:Int,w:Int,h:Int,r:Float=2f)=c.drawRoundRect(x.toFloat(),y.toFloat(),(x+w).toFloat(),(y+h).toFloat(),r,r,pen)
         fun ring(x:Int,y:Int,r:Float)=c.drawCircle(x.toFloat(),y.toFloat(),r,pen)
         when(icon){
+            "Road" -> {line(7,3,3,21);line(17,3,21,21);line(12,4,12,8);line(12,13,12,19)}
+            "Expand" -> {line(5,19,18,6);line(7,6,18,6);line(18,6,18,17)}
+            "Media" -> {line(3,10,3,15);line(7,6,7,18);line(12,2,12,22);line(17,8,17,16);line(21,10,21,14)}
             "Controls" -> {box(2,4,20,7,3.5f);box(2,14,20,7,3.5f);ring(6,7,1f);ring(18,18,1f)}
             "Camera" -> {box(2,6,20,15,3f);ring(12,13,4f);line(9,3,15,3)}
             "Radio" -> {box(2,7,20,14,3f);line(4,7,18,2);ring(8,14,3f);line(14,12,18,12);line(14,16,18,16)}
@@ -128,5 +131,38 @@ class Chart(ctx:Context,val accent:Int):View(ctx){
             } else start=true
         }
         c.drawPath(path,pen)
+    }
+}
+
+// Seamless cyclorama with a broad, paint-tinted softbox behind the vehicle.
+class Showroom(ctx:Context, private val tone:Int, private val day:Boolean):View(ctx) {
+    private val light = Paint(Paint.DITHER_FLAG)
+    override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){
+        if(w<=0 || h<=0)return
+        val base=if(day)0xffe6e9ef.toInt() else 0xff090e16.toInt()
+        val center=if(day)white else tint(0xff465364.toInt(),tone,.28f)
+        val middle=tint(base,tone,if(day).045f else .10f)
+        light.shader=RadialGradient(w*.49f,h*.46f,w*.61f,
+            intArrayOf(center,middle,base),floatArrayOf(.06f,.61f,1f),Shader.TileMode.CLAMP)
+    }
+    override fun onDraw(canvas:Canvas)=canvas.drawPaint(light)
+}
+
+class SpeedLine(ctx:Context,private val accent:Int,private val day:Boolean):View(ctx){
+    private val pen=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeCap=Paint.Cap.ROUND}
+    private var speed=0
+    fun update(value:Double){
+        val next=if(value.isFinite())value.roundToInt().coerceIn(0,160) else 0
+        if(next!=speed){speed=next;invalidate()}
+    }
+    override fun onDraw(canvas:Canvas){
+        val mid=height*.5f
+        pen.strokeWidth=height*.25f
+        pen.color=if(day)0x29182234 else 0x36ffffff
+        canvas.drawLine(2f,mid,width-2f,mid,pen)
+        pen.color=accent
+        val end=3f+(width-6f)*speed/160f
+        canvas.drawLine(3f,mid,end,mid,pen)
+        canvas.drawCircle(end,mid,height*.23f,pen)
     }
 }

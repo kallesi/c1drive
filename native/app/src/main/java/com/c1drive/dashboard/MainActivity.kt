@@ -262,10 +262,75 @@ class MainActivity:Activity(){
     private val highlight get()=if(day)0xff1455cb.toInt() else accent
     private val surface get()=if(day)0xfff6f8ff.toInt() else 0xff151c28.toInt()
 
+    private fun showroom(){
+        place(Showroom(this,tone,day),0,0,1024,600)
+        val road=Road(this,tone,motion,compact=true,light=day)
+        road.scaleX=-1f
+        place(road,211,65,568,296)
+        val speed=txt("",10,90,220,140,116,ink,false,Gravity.CENTER)
+        speed.typeface=Typeface.create("sans-serif-light",0)
+        speed.letterSpacing=-.055f
+        txt(units[0],23,218,193,35,20,secondary,true,Gravity.CENTER)
+        val source=txt("",18,276,204,44,15,secondary,true,Gravity.CENTER)
+        val meter=SpeedLine(this,highlight,day)
+        place(meter,53,259,134,13)
+        button(View(this).also{place(it,14,92,209,243)}){
+            if(!precise && !on("noGPS"))askGPS() else go("Trip")
+        }
+        vehicleView(0,false,hero=true)
+        val time=txt("",693,4,299,49,26,ink,true,Gravity.RIGHT)
+        val date=txt("",298,6,428,45,17,secondary,false,Gravity.CENTER)
+        val formatter=SimpleDateFormat("EEEE, d MMMM",Locale.US)
+        panel(785,86,216,272,if(day)0x8cffffff.toInt() else 0x661e2a39,26)
+        val divider=if(day)0x16121c34 else 0x21ffffff
+        txt("Trip",807,93,144,48,20,ink,true)
+        place(Glyph(this,"Expand",secondary),957,106,22,22)
+        panel(807,142,171,1,divider,0)
+        val stats=listOf("Distance","Moving time","Top speed").mapIndexed{i,name->
+            val y=152+i*65
+            place(Glyph(this,listOf("Road","Clock","Drive")[i],secondary),805,y+16,23,23)
+            txt(name,841,y,145,22,14,secondary)
+            txt("",840,y+20,146,34,22,ink,true)
+        }
+        button(View(this).also{it.contentDescription="Trip computer";place(it,785,86,216,272)},0,26){go("Trip")}
+        var shown=""
+        updates.add{
+            speed.text=value(0)
+            source.text=speedSource()
+            meter.update(roadSpeed())
+            road.update(if(visible && !on("still") && preset=="Reset" && !on("lite"))roadSpeed() else 0.0)
+            val now=clock()
+            if(now!=shown){
+                shown=now
+                time.text=now
+                date.text=formatter.format(Date())
+            }
+            val sec=trip.movingMs/1000
+            stats[0].text=distanceLabel()
+            stats[1].text="%02d:%02d:%02d".format(sec/3600,sec/60%60,sec%60)
+            stats[2].text=(trip.peak*(if(on("mph"))2.23694 else 3.6)).roundToInt().toString()+" "+units[0]
+        }
+        panel(14,420,996,74,if(day)0x95ffffff.toInt() else 0xaf151f2c.toInt(),22)
+        place(Glyph(this,"Media",highlight),37,442,30,30)
+        music(57,420,425,true,integrated=true)
+        for(i in 0..2)panel(493+i*172,440,1,34,divider,0)
+        for((i,name) in listOf("Phone","Radio","Camera").withIndex()){
+            val v=LinearLayout(this).apply{gravity=Gravity.CENTER}
+            v.addView(appIcon(i+6,name,highlight),dp(24),dp(24))
+            v.addView(label("  "+(apps.find{it.id==get("app${i+6}")}?.name?:name),16,ink,true).apply{maxWidth=dp(115)})
+            button(v,0,18){utility(i+2)}
+            v.setOnLongClickListener{pick(i+6);true}
+            place(v,496+i*172,420,166,74)
+        }
+        dock()
+    }
+
     private fun splitDashboard(brand:String,logo:Int){
         root.setBackgroundColor(if(day)0xffe1e6f0.toInt() else 0xff080d15.toInt())
+        if(!live && !enabled)showroom()
         place(ImageView(this).apply{setImageBitmap(emblem(logo));contentDescription=brand},26,9,47,38)
         txt(brand,85,0,254,56,17,ink,true).letterSpacing=.09f
+        if(!live && !enabled)return
         // Read-only header leaves the system shade gesture unobstructed.
         val link=txt("",523,0,462,56,15,secondary,true,Gravity.RIGHT)
         val backdrop=GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
@@ -360,7 +425,7 @@ class MainActivity:Activity(){
     private fun dock(){
         val y=if(split)512 else 503
         val h=if(split)70 else 78
-        if(split)panel(12,504,1000,86,surface,18) else panel(12,494,1000,96,0xe50b1421.toInt(),29)
+        if(split && !enabled)panel(-2,505,1028,98,if(day)0xfffafbff.toInt() else 0xff0f151f.toInt(),0) else if(split)panel(12,504,1000,86,surface,18) else panel(12,494,1000,96,0xe50b1421.toInt(),29)
         val right=on("right")
         val key=LinearLayout(this).apply{gravity=Gravity.CENTER}
         val style=primaryStyle
@@ -522,39 +587,53 @@ class MainActivity:Activity(){
         }
         vehicleView(x,false)
     }
-    private fun vehicleView(x:Int,compact:Boolean){
+    private fun vehicleView(x:Int,compact:Boolean,hero:Boolean=false){
         val offset=if(live)307 else 326
-        val model=CarView(this)
-        fun pose(){model.request(Pose(yaw,pitch,vehicle,doors,paint))}
+        val model=CarView(this,hero)
+        fun pose(moving:Boolean=false){
+            val home=hero && preset=="Reset"
+            model.request(Pose(if(home)HOME_YAW else yaw,if(home)HOME_PITCH else pitch,vehicle,doors,paint),moving)
+        }
+        val labels=mutableListOf<TextView>()
         var px=0f;var py=0f
         model.setOnTouchListener{_,event->
             if(event.actionMasked==MotionEvent.ACTION_MOVE && !on("lite")){
+                if(hero && preset=="Reset"){yaw=HOME_YAW;pitch=HOME_PITCH}
+                if(preset!="")labels.forEach{it.setTextColor(ink);if(hero)it.background=null}
                 preset=""
-                yaw+=(event.x-px)*.011f/scale
+                yaw+=(event.x-px)*(if(hero)-.011f else .011f)/scale
                 pitch=(pitch+(event.y-py)*.008f/scale).coerceIn(.03f,1.565f)
-                pose()
+                pose(moving=hero)
             }
-            if(event.actionMasked==MotionEvent.ACTION_UP)updates.forEach{it()}
+            if(event.actionMasked==MotionEvent.ACTION_UP || event.actionMasked==MotionEvent.ACTION_CANCEL){
+                if(hero && preset=="" && !on("lite"))pose()
+                updates.forEach{it()}
+            }
             px=event.x;py=event.y;true
         }
-        if(compact)place(model,47,158,366,195) else place(model,x+offset,if(live)85 else 94,if(live)560 else 589,if(live)242 else 320)
+        if(hero)place(model,227,49,545,318) else if(compact)place(model,47,158,366,195) else place(model,x+offset,if(live)85 else 94,if(live)560 else 589,if(live)242 else 320)
         if(on("lite"))model.request(Pose(0f,.035f,vehicle,doors,paint)) else pose()
         val buttons=listOf("Side","Top","Chase","Reset")
-        val y=if(compact)354 else if(live)328 else 417
+        val y=if(hero)359 else if(compact)354 else if(live)328 else 417
         if(!on("lite")){
-            if(!compact)panel(x+offset+62,y,456,54,0x8807101d.toInt(),27)
-            val labels=mutableListOf<TextView>()
+            if(!compact && !hero)panel(x+offset+62,y,456,54,0x8807101d.toInt(),27)
+            val active=if(day)0xeaffffff.toInt() else 0x393e5771
+            if(hero)panel(311,y+1,380,51,if(day)0x14162941 else 0x39030911,26)
             buttons.forEachIndexed{i,name->
-                val v=txt(name,if(compact)20+i*105 else x+offset+64+i*113,y+3,if(compact)104 else 112,48,16,if(preset==name)highlight else ink,true,Gravity.CENTER)
+                val v=txt(if(hero && i==3)"3D" else name,if(hero)315+i*93 else if(compact)20+i*105 else x+offset+64+i*113,y+3,if(hero)92 else if(compact)104 else 112,48,16,if(preset==name)highlight else ink,true,Gravity.CENTER)
                 labels.add(v)
-                button(v,0,24){
+                if(hero && i==3)v.contentDescription="Reset 3D view"
+                button(v,if(hero && preset==name)active else 0,24){
                     yaw=listOf(0f,0f,-1.571f,.535f)[i];pitch=listOf(.035f,1.565f,.32f,.165f)[i]
                     preset=name
-                    labels.forEachIndexed{k,l->l.setTextColor(if(k==i)highlight else ink)}
+                    labels.forEachIndexed{k,l->
+                        l.setTextColor(if(k==i)highlight else ink)
+                        if(hero)l.background=box(if(k==i)active else 0,24)
+                    }
                     pose();updates.forEach{it()}
                 }
             }
-        }else button(txt("View 3D",if(compact)135 else x+offset+140,y,190,54,16,ink,true,Gravity.CENTER),0x55162332,26){put("lite","false");render()}
+        }else button(txt("View 3D",if(hero)405 else if(compact)135 else x+offset+140,y,190,54,16,ink,true,Gravity.CENTER),0x55162332,26){put("lite","false");render()}
     }
     private val player by lazy {Player(this){refreshMusic?.invoke()}}
     private var refreshMusic:(()->Unit)?=null
@@ -676,9 +755,11 @@ class MainActivity:Activity(){
                 .setPositiveButton("Reset"){_,_->trip.reset();saveTrip();render()}.show()
         }
     }
-    private fun music(x:Int,y:Int,w:Int,compact:Boolean=false){
+    private fun music(x:Int,y:Int,w:Int,compact:Boolean=false,integrated:Boolean=false){
+        if(!integrated){
         if(compact) panel(x,y,w,74,surface,18) else
         panel(x,y,w,124,0xb5101c29.toInt(),24)
+        }
         val track=if(compact)txt("",x+22,y+6,w-219,62,18,ink,true) else txt("",x+18,y+7,w-36,43,17,white,true)
         button(track){utility(0)}
         track.setOnLongClickListener{pick(4);true}
