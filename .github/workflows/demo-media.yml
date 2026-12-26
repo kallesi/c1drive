@@ -1,0 +1,42 @@
+name: Update dealership demo
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/screenshots/**'
+      - '.github/workflows/demo-media.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: demo-media
+  cancel-in-progress: false
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Publish a small index pointing to immutable screenshots
+        run: |
+          git fetch origin refs/heads/demo-media:refs/remotes/origin/demo-media || {
+            if git ls-remote --exit-code origin refs/heads/demo-media; then exit 1; fi
+          }
+          python3 - <<'PY' > "$RUNNER_TEMP/demo.json"
+          import hashlib, json, pathlib, subprocess
+          revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          files = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                   for p in pathlib.Path('docs/screenshots').iterdir() if p.suffix in ('.png', '.gif')}
+          print(json.dumps(dict(revision=revision, files=files), sort_keys=True))
+          PY
+          if git rev-parse --verify --quiet origin/demo-media; then
+            git switch -c demo-media origin/demo-media
+          else
+            git switch --orphan demo-media
+          fi
+          cp "$RUNNER_TEMP/demo.json" demo.json
+          git add demo.json
+          git diff --cached --quiet && exit 0
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Refresh dealership demo media index"
+          git push origin HEAD:demo-media
