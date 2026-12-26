@@ -333,7 +333,9 @@ class MainActivity:Activity(){
             intArrayOf(surface,tint(surface,tone,if(day).105f else .24f),surface))
         backdrop.cornerRadius=18*scale
         place(View(this).apply{background=backdrop},12,56,436,354)
-        val speed=txt("",121,59,218,76,62,ink,false,Gravity.CENTER)
+        // Leave clearance for the RPM arc above all three speed digits.
+        val speed=if(live)txt("",121,82,218,54,51,ink,false,Gravity.CENTER)
+            else txt("",121,59,218,76,62,ink,false,Gravity.CENTER)
         speed.typeface=Typeface.create("sans-serif-light",0)
         val source=txt("",95,130,270,30,15,secondary,true,Gravity.CENTER)
         button(View(this).also{place(it,96,86,268,72)}){if(!precise && !on("noGPS") && !live)askGPS() else go("Trip")}
@@ -389,7 +391,7 @@ class MainActivity:Activity(){
             }
         }else{
             val arc=Chart(this,highlight).apply{rpm=true}
-            place(arc,128,64,204,86)
+            place(arc,89,61,282,86)
             for(i in 1..8){
                 val x=482+(i-1)%2*259
                 val y=134+(i-1)/2*86
@@ -555,7 +557,7 @@ class MainActivity:Activity(){
         }else{
             val arc=Chart(this,accent).apply{rpm=true}
             place(arc,x,116,282,133)
-            val speed=txt("",x,147,282,109,91,white,false,Gravity.CENTER)
+            val speed=txt("",x,157,282,96,78,white,false,Gravity.CENTER)
             val detail=txt("",x,256,282,41,20,pale,true,Gravity.CENTER)
             val rpm=txt("",x,298,282,40,18,accent,true,Gravity.CENTER)
             speed.setOnClickListener{guide(0)};rpm.setOnClickListener{guide(1)}
@@ -705,7 +707,7 @@ class MainActivity:Activity(){
         put("gpsAsked","true")
         requestPermissions(arrayOf("android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_FINE_LOCATION"),43)
     }
-    private fun hasObdSpeed()=data[0].isFinite() && SystemClock.elapsedRealtime()-speedStamp<=3000
+    private fun hasObdSpeed()=live && data[0].isFinite() && SystemClock.elapsedRealtime()-speedStamp<=3000
     private fun roadSpeed():Double{
         val now=SystemClock.elapsedRealtime()
         val fallback=if(now-gpsTime in 0..4500 && mode!="Simulator")gpsSpeed else Double.NaN
@@ -990,7 +992,7 @@ class MainActivity:Activity(){
         }
         row("Dock apps",(1..3).map{shortcut(it)?.name?:"Slot $it"}){pick(it+1)}
         row("Default launcher",listOf("Android Home settings")){open(Intent(Settings.ACTION_HOME_SETTINGS))}
-        row("C1 Drive   2.2.2",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
+        row("C1 Drive   2.2.3",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
     }
     private fun info(title:String,message:String){
         AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show()
