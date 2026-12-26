@@ -1,4 +1,4 @@
-# C1 Drive 2.2.9
+# C1 Drive 2.3.0
 
 I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive**. It started with my own Citroën C1 and a simple goal of making an aftermarket Android screen feel like it came with the car.
 
@@ -6,7 +6,7 @@ I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive*
 
 C1 Drive is a native Kotlin home screen and OBD2 dashboard for Android 6+ head units. The launcher works offline with no adapter, account or Bluetooth connection. The app requests no internet permission.
 
-[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.2.9/C1-Drive-2.2.9.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.2.9)
+[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.3.0/C1-Drive-2.3.0.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.3.0)
 
 ![Citroën C1 offline home](docs/screenshots/native-home.png)
 
@@ -57,11 +57,19 @@ Choose **Prefs → Paint** to change the car. **Background → Match car** follo
 
 ## Speed and trips
 
+**No GPS on the radio?** Choose **Prefs → GPS → Off**. This stops GPS updates. With no active diagnostics source, all three layouts hide speed, GPS gear suggestions and trips. Select **Static** or **Road** on the home screen. Set **Prefs → Road pace** from 1 to 5. Road returns to the 3D front view and animates the wheels and scenery only. It never writes speed or mileage. Live OBD or the simulator takes over when connected.
+
+| Static without GPS | Road without GPS |
+|---|---|
+| ![Static dashboard](docs/screenshots/offline-static.png) | ![Manual road scene](docs/screenshots/offline-road.png) |
+
+[**Checking a receiver**](docs/screenshots/gps-check.png) — Select **Automatic → Check GPS** in the GPS row. The panel shows whether Android exposes a GPS provider, permission, last fix age, accuracy and speed status. An enabled provider alone cannot confirm the antenna works. Park outdoors with a clear sky, check the antenna and allow several minutes for a first fix. Use **Retry** to restart the listener. A position without reliable speed leaves the speedometer blank.
+
 Allow **precise location while using the app** to use the head unit’s GPS receiver. No network connection is required. The dashboard prefers a fresh OBD speed, including zero, and falls back to GPS when vehicle speed is unavailable for over three seconds. A dash means no reliable reading. GPS can lag, especially under cover. Use the factory instruments.
 
 Tap the speed card or **Controls → Trip** for trip distance, moving time, moving average and top speed. Only totals are saved. Trip recording pauses when C1 Drive leaves the foreground. The simulator never contributes to the trip.
 
-**Prefs → Road motion → 5 speeds** opens a preview and lets you adjust the four changeover speeds. Defaults are 15, 35, 60 and 90 km/h. The road stops below 1 km/h, when data expires, and in manual camera views. Tap **3D** or **Reset** to return to the moving-road view. Turn road motion off for a static background.
+**Prefs → Live road motion → 5 speeds** opens a preview and lets you adjust the four changeover speeds. Defaults are 15, 35, 60 and 90 km/h. The road stops below 1 km/h, when data expires, and in manual camera views. Tap **3D** or **Reset** to return to the moving-road view. Turn road motion off for a static background.
 
 While driving, the launcher uses the orbit mesh with a muted finish. Both lane markers follow its camera projection. Trees move past the distant buildings. The sun uses the local clock and an approximate solar position when a GPS fix is available. Without a fix the illustration uses a 06:00–18:00 local daylight cycle. The night sky uses a decorative moon. No coordinates are written to storage or sent over the network.
 

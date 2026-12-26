@@ -45,3 +45,24 @@ class Motion(val limits:List<Int> = listOf(15,35,60,90)){
         else -> (limits[level-2]+limits[level-1])*.5
     }
 }
+
+/** Only the renderer may consume this value. Never feed decorative motion into Trip. */
+fun sceneSpeed(measured:Double, manual:Boolean, road:Boolean, level:Int, adaptiveOff:Boolean):Double =
+    when {
+        manual && road -> listOf(10.0,25.0,45.0,70.0,95.0)[level.coerceIn(1,5)-1]
+        manual || adaptiveOff -> 0.0
+        else -> measured
+    }
+
+enum class FixQuality(val label:String){
+    WAITING("Waiting for GPS"), STALE("Stale GPS fix"), WEAK("Low GPS accuracy"),
+    POSITION("GPS · No speed"), UNSTABLE("GPS · Poor speed"), READY("GPS")
+}
+
+fun fixQuality(age:Long,accuracy:Float?,speed:Float?,speedError:Float?):FixQuality = when {
+    age !in 0..4000 -> FixQuality.STALE
+    accuracy==null || accuracy !in 0f..35f -> FixQuality.WEAK
+    speed==null -> FixQuality.POSITION
+    speed !in 0f..70f || (speedError!=null && speedError !in 0f..3f) -> FixQuality.UNSTABLE
+    else -> FixQuality.READY
+}

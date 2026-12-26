@@ -270,8 +270,70 @@ class MainActivity:Activity(){
     private val highlight get()=if(day)0xff1455cb.toInt() else accent
     private val surface get()=if(day)0xfff6f8ff.toInt() else 0xff151c28.toInt()
 
+    private val manualScene get()=on("noGPS") && !live
+    private val roadLevel get()=get("roadLevel","3").toIntOrNull()?.coerceIn(1,5)?:3
+    private fun chooseScene(road:Boolean){
+        put("manualRoad",road.toString())
+        if(road){
+            preset="Reset"
+            put("lite","false")
+        }
+        render()
+    }
+    private fun sceneButtons(wide:Boolean){
+        val road=on("manualRoad")
+        val x=if(wide)44 else 808
+        txt("SCENE",x,if(wide)242 else 126,160,29,14,secondary,true).letterSpacing=.15f
+        listOf("Static","Road").forEachIndexed{i,name->
+            val selected=road==(i==1)
+            val fill=if(selected)highlight else if(day)0x13000000 else 0x19ffffff
+            val v=txt(name,x+if(wide)i*175 else 0,if(wide)281 else 169+i*69,166,56,18,
+                if(selected && !day)night else ink,true,Gravity.CENTER)
+            v.isSelected=selected
+            button(v,fill,18){chooseScene(i==1)}
+        }
+    }
+    private fun sceneClock(){
+        val time=txt("",12,137,231,96,72,ink,false,Gravity.CENTER)
+        time.typeface=Typeface.create("sans-serif-light",0)
+        time.letterSpacing=-.045f
+        val date=txt("",5,234,244,36,17,secondary,false,Gravity.CENTER)
+        val formatter=SimpleDateFormat("EEEE, d MMMM",Locale.US)
+        updates.add{
+            val now=clock()
+            if(now!=time.text.toString()){
+                val suffix=now.indexOf(' ')
+                time.text=if(suffix<0)now else android.text.SpannableString(now).apply{
+                    setSpan(android.text.style.RelativeSizeSpan(.34f),suffix,length,33)
+                }
+                date.text=formatter.format(Date())
+            }
+        }
+        sceneButtons(false)
+        if(enabled)txt("OBD  ·  "+status,693,4,299,49,16,secondary,true,Gravity.RIGHT)
+    }
+
     private fun showroom(){
         place(Showroom(this,tone,day),0,0,1024,600)
+        vehicleView(0,false,hero=true)
+        val divider=if(day)0x20121c34 else 0x20ffffff
+        if(manualScene)sceneClock() else showroomReadings(divider)
+        place(View(this).apply{setBackgroundColor(if(day)0xeef9fafc.toInt() else 0xef14171c.toInt())},0,418,1024,87)
+        place(View(this).apply{setBackgroundColor(divider)},0,418,1024,1)
+        music(57,420,425,true,integrated=true)
+        place(View(this).apply{setBackgroundColor(divider)},493,440,1,34)
+        for((i,name) in listOf("Phone","Radio","Camera").withIndex()){
+            val v=LinearLayout(this).apply{gravity=Gravity.CENTER}
+            v.addView(appIcon(i+6,name,highlight),dp(24),dp(24))
+            v.addView(label("  "+(apps.find{it.id==get("app${i+6}")}?.name?:name),16,ink,true).apply{maxWidth=dp(115)})
+            button(v,0,18){utility(i+2)}
+            v.setOnLongClickListener{pick(i+6);true}
+            place(v,496+i*172,420,166,74)
+        }
+        dock()
+    }
+
+    private fun showroomReadings(divider:Int){
         val speed=txt("",5,89,230,149,122,ink,false,Gravity.CENTER)
         speed.typeface=Typeface.create("sans-serif-light",0)
         speed.letterSpacing=-.055f
@@ -282,11 +344,9 @@ class MainActivity:Activity(){
         button(View(this).also{place(it,14,92,209,243)}){
             if(!precise && !on("noGPS"))askGPS() else go("Trip")
         }
-        vehicleView(0,false,hero=true)
         val time=txt("",693,4,299,49,26,ink,true,Gravity.RIGHT)
         val date=txt("",298,6,428,45,17,secondary,false,Gravity.CENTER)
         val formatter=SimpleDateFormat("EEEE, d MMMM",Locale.US)
-        val divider=if(day)0x20121c34 else 0x20ffffff
         place(View(this).apply{setBackgroundColor(divider)},785,94,1,242)
         txt("TRIP",810,79,132,34,14,secondary,true).letterSpacing=.15f
         place(Glyph(this,"Expand",secondary),957,85,21,21)
@@ -312,27 +372,15 @@ class MainActivity:Activity(){
             stats[1].text="%02d:%02d:%02d".format(sec/3600,sec/60%60,sec%60)
             stats[2].text=(trip.peak*(if(on("mph"))2.23694 else 3.6)).roundToInt().toString()+" "+units[0]
         }
-        place(View(this).apply{setBackgroundColor(if(day)0xeef9fafc.toInt() else 0xef14171c.toInt())},0,418,1024,87)
-        place(View(this).apply{setBackgroundColor(divider)},0,418,1024,1)
-        music(57,420,425,true,integrated=true)
-        place(View(this).apply{setBackgroundColor(divider)},493,440,1,34)
-        for((i,name) in listOf("Phone","Radio","Camera").withIndex()){
-            val v=LinearLayout(this).apply{gravity=Gravity.CENTER}
-            v.addView(appIcon(i+6,name,highlight),dp(24),dp(24))
-            v.addView(label("  "+(apps.find{it.id==get("app${i+6}")}?.name?:name),16,ink,true).apply{maxWidth=dp(115)})
-            button(v,0,18){utility(i+2)}
-            v.setOnLongClickListener{pick(i+6);true}
-            place(v,496+i*172,420,166,74)
-        }
-        dock()
     }
 
     private fun splitDashboard(brand:String,logo:Int){
         root.setBackgroundColor(if(day)0xffe1e6f0.toInt() else 0xff080d15.toInt())
-        if(!live && !enabled)showroom()
+        val useShowroom=!live && (!enabled || manualScene)
+        if(useShowroom)showroom()
         place(ImageView(this).apply{setImageBitmap(emblem(logo));contentDescription=brand},26,9,47,38)
         txt(brand,85,0,254,56,17,ink,true).letterSpacing=.09f
-        if(!live && !enabled)return
+        if(useShowroom)return
         // Read-only header leaves the system shade gesture unobstructed.
         val link=txt("",523,0,462,56,15,secondary,true,Gravity.RIGHT)
         val backdrop=GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
@@ -559,14 +607,22 @@ class MainActivity:Activity(){
             time.letterSpacing=-.045f
             val date=txt("",51,181,345,35,19,pale)
             val formatter=SimpleDateFormat("EEEE, d MMMM",Locale.US)
-            panel(44,231,342,99,0x880e1a29.toInt())
-            val speed=txt("",57,234,143,61,37,white,true,Gravity.CENTER)
-            val source=txt("",50,288,157,31,14,accent,true,Gravity.CENTER)
-            panel(211,250,1,61,0x55ffffff,0)
-            val distance=txt("",221,243,156,48,23,white,true,Gravity.CENTER)
-            txt("Trip  ›",221,289,156,29,15,pale,false,Gravity.CENTER)
-            val suggestionLabel=txt("",90,332,250,32,16,accent,true,Gravity.CENTER)
-            button(View(this).also{place(it,44,231,342,99)}){go("Trip")}
+            if(manualScene)sceneButtons(true) else {
+                panel(44,231,342,99,0x880e1a29.toInt())
+                val speed=txt("",57,234,143,61,37,white,true,Gravity.CENTER)
+                val source=txt("",50,288,157,31,14,accent,true,Gravity.CENTER)
+                panel(211,250,1,61,0x55ffffff,0)
+                val distance=txt("",221,243,156,48,23,white,true,Gravity.CENTER)
+                txt("Trip  ›",221,289,156,29,15,pale,false,Gravity.CENTER)
+                val suggestionLabel=txt("",90,332,250,32,16,accent,true,Gravity.CENTER)
+                button(View(this).also{place(it,44,231,342,99)}){go("Trip")}
+                updates.add{
+                    speed.text=value(0)
+                    source.text=if(roadSpeed().isFinite())speedSource()+"  ·  "+units[0] else speedSource()
+                    showGuidance(suggestionLabel,speedLabel(suggestionOnly=true))
+                    distance.text=distanceLabel()
+                }
+            }
             music(44,369,342)
             var shown=""
             updates.add{
@@ -580,10 +636,6 @@ class MainActivity:Activity(){
                         setSpan(android.text.style.ForegroundColorSpan(accent),suffix,length,33)
                     }
                 }
-                speed.text=value(0)
-                source.text=if(roadSpeed().isFinite())speedSource()+"  ·  "+units[0] else speedSource()
-                showGuidance(suggestionLabel,speedLabel(suggestionOnly=true))
-                distance.text=distanceLabel()
             }
         }else{
             val arc=Chart(this,accent).apply{rpm=true}
@@ -618,7 +670,8 @@ class MainActivity:Activity(){
     }
     private fun vehicleView(x:Int,compact:Boolean,hero:Boolean=false){
         val offset=if(live)307 else 326
-        val road=DriveRoad(this,motion,day)
+        val manual=manualScene
+        val road=DriveRoad(this,if(manual)Motion() else motion,day)
         val model=CarView(this)
         fun position(v:View){
             when{
@@ -634,7 +687,9 @@ class MainActivity:Activity(){
                 else Pose(yaw,pitch,vehicle,doors,paint),moving)
         }
         if(!on("lite"))updates.add{
-            road.update(if(visible && preset=="Reset" && !on("still"))roadSpeed() else 0.0,solarLat,solarLon)
+            val animation=if(visible && preset=="Reset")
+                sceneSpeed(roadSpeed(),manual,on("manualRoad"),roadLevel,on("still")) else 0.0
+            road.update(animation,solarLat,solarLon)
         }
         val labels=mutableListOf<TextView>()
         var px=0f;var py=0f
@@ -691,13 +746,70 @@ class MainActivity:Activity(){
     private var gpsRegistered=false
     private val gpsManager by lazy {getSystemService(android.location.LocationManager::class.java)}
     private val precise get()=checkSelfPermission("android.permission.ACCESS_FINE_LOCATION")==PackageManager.PERMISSION_GRANTED
+    private var quality=FixQuality.WAITING
+    private var lastFix=-1L
+    private var accuracyMetres:Float?=null
+    private var providerIssue:String?=null
+    private fun gpsStatus():String{
+        if(!precise)return "Enable GPS"
+        providerIssue?.let{return it}
+        if(lastFix<0)return FixQuality.WAITING.label
+        if(SystemClock.elapsedRealtime()-lastFix>4500)return "GPS signal lost"
+        return quality.label
+    }
+    private fun checkGps(){
+        val dialog=AlertDialog.Builder(this).setTitle("GPS check")
+            .setMessage("")
+            .setPositiveButton("Done",null)
+            .setNeutralButton("Retry",null)
+            .setNegativeButton("Settings"){_,_->
+                if(!precise)open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:$packageName")))
+                else open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            }.show()
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener{
+            gpsStop()
+            if(!precise)askGPS() else gpsStart()
+            handler.removeCallbacks(tick);handler.post(tick)
+        }
+        val refresh=object:Runnable{
+            override fun run(){
+                if(!dialog.isShowing || isDestroyed)return
+                val receiver=runCatching{
+                    when{
+                        "gps" !in gpsManager.allProviders -> "Unavailable"
+                        !gpsManager.isProviderEnabled("gps") -> "Disabled"
+                        else -> "Enabled"
+                    }
+                }.getOrDefault("Unknown")
+                val age=if(lastFix<0)"None" else "${(SystemClock.elapsedRealtime()-lastFix)/1000} s ago"
+                val accuracy=accuracyMetres?.takeIf{it.isFinite() && it in 0f..9999f}?.let{"  ·  ±${it.roundToInt()} m"}.orEmpty()
+                val status=if(gpsTime>=0 && SystemClock.elapsedRealtime()-gpsTime<=4500)"Speed available" else gpsStatus()
+                val tip=when{
+                    !precise -> "Allow precise location for C1 Drive in Settings."
+                    receiver=="Unavailable" -> "Android does not expose a GPS provider to this app."
+                    receiver=="Disabled" -> "Turn on Location in Android settings."
+                    lastFix<0 || SystemClock.elapsedRealtime()-lastFix>4500 -> "Park outside with a clear view of the sky. Check the GPS antenna and allow several minutes for the first fix."
+                    quality!=FixQuality.READY -> "Position received. Speed requires a fresh, accurate fix with speed data."
+                    else -> "GPS is working. OBD speed takes priority when connected."
+                }
+                dialog.setMessage("Android GPS provider    $receiver\nPrecise location    ${if(precise)"Allowed" else "Not allowed"}\nLast fix    $age$accuracy\nStatus    $status\n\n$tip")
+                handler.postDelayed(this,1000)
+            }
+        }
+        dialog.setOnDismissListener{handler.removeCallbacks(refresh)}
+        refresh.run()
+    }
     private val gps=object:android.location.LocationListener{
         override fun onLocationChanged(fix:android.location.Location){
             val stamp=fix.elapsedRealtimeNanos/1000000
             val now=SystemClock.elapsedRealtime()
-            if(!visible || !gpsRegistered || stamp<=gpsTime || (gpsTime>=0 && stamp-gpsTime<400) || now-stamp !in 0..4000 ||
-                !fix.hasAccuracy() || fix.accuracy>35 || !fix.hasSpeed() || fix.speed !in 0f..70f ||
-                (Build.VERSION.SDK_INT>=26 && fix.hasSpeedAccuracy() && fix.speedAccuracyMetersPerSecond>3))return
+            if(!visible || !gpsRegistered || on("noGPS") || stamp<=gpsTime)return
+            accuracyMetres=fix.accuracy.takeIf{fix.hasAccuracy()}
+            lastFix=stamp
+            providerIssue=null
+            quality=fixQuality(now-stamp,accuracyMetres,fix.speed.takeIf{fix.hasSpeed()},
+                if(Build.VERSION.SDK_INT>=26 && fix.hasSpeedAccuracy())fix.speedAccuracyMetersPerSecond else null)
+            if(quality!=FixQuality.READY || (gpsTime>=0 && stamp-gpsTime<400))return
             solarLat=fix.latitude;solarLon=fix.longitude
             gpsTime=stamp
             gpsSpeed=if(fix.speed<.9f)0.0 else fix.speed.toDouble()
@@ -708,8 +820,10 @@ class MainActivity:Activity(){
             updates.forEach{it()}
         }
         override fun onStatusChanged(provider:String,status:Int,extras:Bundle?){}
-        override fun onProviderEnabled(provider:String){}
-        override fun onProviderDisabled(provider:String){gpsTime=-1;gpsSpeed=Double.NaN}
+        override fun onProviderEnabled(provider:String){providerIssue=null}
+        override fun onProviderDisabled(provider:String){
+            gpsTime=-1;gpsSpeed=Double.NaN;lastFix=-1;providerIssue="Location disabled"
+        }
     }
     private fun saveTrip(){
         prefs.edit().putString("distance",trip.meters.toString()).putString("moving",trip.movingMs.toString())
@@ -718,13 +832,18 @@ class MainActivity:Activity(){
     private fun gpsStart(){
         if(!visible || gpsRegistered || on("noGPS") || !precise)return
         runCatching{
-            // Some receivers split position and speed into consecutive fixes. Throttle after validating speed.
+            if("gps" !in gpsManager.allProviders){
+                providerIssue="No GPS provider"
+                return
+            }
+            providerIssue=if(gpsManager.isProviderEnabled("gps"))null else "Location disabled"
             gpsManager.requestLocationUpdates("gps",0L,0f,gps)
             gpsRegistered=true
-        }
+        }.onFailure{providerIssue="GPS unavailable"}
     }
     private fun gpsStop(){
         if(gpsRegistered)runCatching{gpsManager.removeUpdates(gps)}
+        quality=FixQuality.WAITING;lastFix=-1;accuracyMetres=null;providerIssue=null
         gpsRegistered=false;gpsSpeed=Double.NaN;gpsTime=-1L;solarLat=null;solarLon=null
     }
     private fun askGPS(){
@@ -763,16 +882,15 @@ class MainActivity:Activity(){
     private fun hasObdSpeed()=live && data[0].isFinite() && SystemClock.elapsedRealtime()-speedStamp<=3000
     private fun roadSpeed():Double{
         val now=SystemClock.elapsedRealtime()
-        val fallback=if(now-gpsTime in 0..4500 && mode!="Simulator")gpsSpeed else Double.NaN
+        val fallback=if(!on("noGPS") && now-gpsTime in 0..4500 && mode!="Simulator")gpsSpeed else Double.NaN
         return speedKmh(data[0],now-speedStamp,fallback)
     }
     private fun speedSource()=when{
         mode=="Simulator"->"Demo"
         hasObdSpeed()->"OBD"
         roadSpeed().isFinite()->"GPS"
-        on("noGPS")->"GPS off"
-        !precise->"Enable GPS"
-        else->"Waiting for GPS"
+        on("noGPS")->"OBD"
+        else->gpsStatus()
     }
     private fun distanceLabel()="%.1f %s".format(Locale.US,trip.meters*(if(on("mph")).000621371 else .001),if(on("mph"))"mi" else "km")
     private var previewLevel=1
@@ -825,8 +943,7 @@ class MainActivity:Activity(){
             views.forEachIndexed{i,v->v.text=values[i]}
         }
         txt("Counts while C1 Drive is visible. Demo excluded.",left,388,540,38,16,pale)
-        button(txt("GPS settings",left,430,185,52,16,white,true,Gravity.CENTER),0x25ffffff){
-            put("noGPS","false")
+        if(!on("noGPS"))button(txt("GPS settings",left,430,185,52,16,white,true,Gravity.CENTER),0x25ffffff){
             if(!precise)askGPS() else {gpsStart();open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))}
         }
         button(txt("Reset trip",left+658,416,198,62,18,night,true,Gravity.CENTER),accent){
@@ -931,7 +1048,7 @@ class MainActivity:Activity(){
             put("light",(it.coerceAtLeast(5)/100f).toString());put("dim","false");brightness()
         }
         val actions=listOf("Trip","Wi-Fi","Bluetooth",if(on("dim"))"Day" else "Night","OBD","Track info")
-        val shown=actions.filter{enabled || it!="OBD"}
+        val shown=actions.filter{(enabled || it!="OBD") && (!manualScene || it!="Trip")}
         shown.forEachIndexed{i,name->
             val step=930/shown.size
             button(txt(name,52+i*step,238,step-10,67,16,night,true,Gravity.CENTER),accent){
@@ -1015,6 +1132,32 @@ class MainActivity:Activity(){
         val layouts=listOf("Dark","Light","Wide")
         row("Home layout",layouts,layouts.indexOf(get("layout","Dark"))){put("layout",layouts[it]);render()}
         row("OBD2 diagnostics",listOf("Off","On"),if(enabled)1 else 0){setDiagnostics(it==1)}
+        row("GPS",listOf("Off","Automatic","Check GPS"),if(on("noGPS"))0 else 1){
+            if(it==2){
+                if(on("noGPS"))toast("Select Automatic to check GPS") else checkGps()
+            }else{
+                put("noGPS",(it==0).toString())
+                if(it==0){
+                    gpsStop()
+                    suggestion=null
+                    if(!hasObdSpeed())trip.pause()
+                    history.forEach{sample->sample[0]=Double.NaN}
+                }else if(precise)gpsStart() else askGPS()
+                handler.removeCallbacks(tick);handler.post(tick)
+                render()
+            }
+        }
+        if(on("noGPS")){
+            row("Offline scene",listOf("Static","Road"),if(on("manualRoad"))1 else 0){chooseScene(it==1)}
+            if(on("manualRoad"))row("Road pace",(1..5).map{it.toString()},roadLevel-1){
+                put("roadLevel",(it+1).toString());render()
+            }
+        }else toggle("GPS suggested gear","hideSuggestion",listOf("On","Off"))
+        if(!on("noGPS") || enabled){
+            row("Live road motion",listOf("Adaptive","Off","5 speeds"),if(on("still"))1 else 0){
+                if(it==2)go("Road motion") else {put("still",(it==1).toString());render()}
+            }
+        }
         if(enabled){
             row("OBD connection",listOf(mode,"Choose source")){sources()}
             val hints=Switch(this).apply{
@@ -1044,7 +1187,6 @@ class MainActivity:Activity(){
                 put("scale",(if(it==1)1.0 else (ratio+(it-1)*.01).coerceIn(.75,1.25)).toString());render()
             }
         }
-        toggle("GPS suggested gear","hideSuggestion",listOf("On","Off"))
         toggle("CarPlay / Auto button","showPrimary")
         if(on("showPrimary")){
             row("Shortcut position",listOf("Left","Right"),if(on("right"))1 else 0){put("right",(it==1).toString());render()}
@@ -1057,15 +1199,6 @@ class MainActivity:Activity(){
             row("Primary app",listOf(selected,"Choose app")){pick(0)}
         }
         toggle("Time format","hours12",listOf("24-hour","12-hour · AM/PM"))
-        row(if(enabled)"GPS fallback" else "GPS speed",listOf("Off","Automatic"),if(on("noGPS"))0 else 1){
-            put("noGPS",(it==0).toString())
-            handler.removeCallbacks(tick);handler.post(tick)
-            if(it==0)gpsStop() else if(precise)gpsStart() else askGPS()
-            render()
-        }
-        row("Road motion",listOf("Adaptive","Off","5 speeds"),if(on("still"))1 else 0){
-            if(it==2)go("Road motion") else {put("still",(it==1).toString());render()}
-        }
         row("Vehicle",listOf("Citroën C1","Toyota Aygo","Peugeot 107"),listOf("C1","Aygo","107").indexOf(vehicle)){
             put("vehicle",listOf("C1","Aygo","107")[it]);render()
         }
@@ -1075,15 +1208,19 @@ class MainActivity:Activity(){
             put("theme",if(it==0)"" else get("paint","#328AFF"));render()
         }
         row("Theme color",palette.map{""},palette.indexOf(get("theme")),palette){put("theme",palette[it]);render()}
-        toggle("Speed units","mph",listOf("km/h","mph"))
-        toggle("Vehicle view","lite",listOf("Interactive 3D","Fixed side"))
+        if(!manualScene || enabled)toggle("Speed units","mph",listOf("km/h","mph"))
+        row("Vehicle view",listOf("Interactive 3D","Fixed side"),if(on("lite"))1 else 0){
+            put("lite",(it==1).toString())
+            if(it==1)put("manualRoad","false")
+            render()
+        }
         row(if(enabled)"Floating gauge" else "Floating clock",listOf("Off","On"),if(on("overlay"))1 else 0){
             put("overlay",(it==1).toString());render()
             if(it==1 && !Settings.canDrawOverlays(this))open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")))
         }
         row("Dock apps",(1..3).map{shortcut(it)?.name?:if(it==3)"Maps" else "Slot $it"}){pick(it+1)}
         row("Default launcher",listOf("Android Home settings")){open(Intent(Settings.ACTION_HOME_SETTINGS))}
-        row("C1 Drive   2.2.9",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
+        row("C1 Drive   2.3.0",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
     }
     private fun info(title:String,message:String){
         AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show()
