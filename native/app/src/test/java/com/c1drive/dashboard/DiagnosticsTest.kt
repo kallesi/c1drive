@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DiagnosticsTest {
+    @Test fun mapsIsThirdAssignableShortcutInBothModes(){
+        for(setting in listOf("true","false")){
+            val dock=Diagnostics(setting).dock
+            assertEquals("Maps",dock[dock.indexOf("Clock")+2])
+            assertFalse("Calculator" in dock)
+        }
+    }
+
     @Test fun defaultsToLauncherEvenWithRememberedHardware(){
         for(setting in listOf(null,"","false","unknown")){
             val d=Diagnostics(setting)

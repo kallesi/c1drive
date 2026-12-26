@@ -8,8 +8,8 @@ android {
         applicationId 'com.c1drive.dashboard'
         minSdk 23
         targetSdk 34
-        versionCode 14
-        versionName "2.2.6"
+        versionCode 15
+        versionName "2.2.7"
     }
     // Legacy artwork stays in the source archive, outside the installed APK.
     androidResources { ignoreAssetsPattern 'C1.png:107.png:Aygo.png:showroom' }

@@ -63,10 +63,10 @@ fun main(args:Array<String>){
     val renderer=Rasterizer{File("native/app/src/main/assets",it).inputStream()}
     val wheel=BufferedImage(WheelPlane.SIZE,WheelPlane.SIZE,BufferedImage.TYPE_INT_ARGB)
     wheel.setRGB(0,0,wheel.width,wheel.height,WheelPlane.pixels,0,wheel.width)
-    val road=DriveScene(545,318,false)
+    val road=DriveScene(545,318,"light" in args.drop(3))
     val now=Calendar.getInstance().apply{set(Calendar.HOUR_OF_DAY,args[1].toInt());set(Calendar.MINUTE,args[2].toInt())}
     val sun=skyAt(now,null,null)
-    for(orbit in if(args.getOrNull(3)=="drive")listOf(false) else listOf(false,true)){
+    for(orbit in if("drive" in args.drop(3))listOf(false) else listOf(false,true)){
         val tag=if(orbit)"orbit" else "drive"
         val plate=ImageIO.read(File(dir,if(orbit)"sceneplate1.png" else "sceneplate0.png"))
         val count=if(orbit)125 else 160

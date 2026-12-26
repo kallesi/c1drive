@@ -228,11 +228,12 @@ class MainActivity:Activity(){
                 if(rank<0)null else rank to app
             }.minByOrNull{it.first}?.second
         }
-        val match=listOf("","clock","files","calculator")[i]
+        if(i==3)return null // Android resolves the default Maps app when tapped.
+        val match=listOf("","clock","files")[i]
         return apps.firstOrNull{
             val name=it.name.lowercase().replace(" ","")
             name==match || it.id.substringBefore('/').substringAfterLast('.').lowercase().let{p->
-                p.endsWith(match) || (i==2 && p=="documentsui") || (i==3 && p=="calculator2")
+                p.endsWith(match) || (i==2 && p=="documentsui")
             }
         }
     }
@@ -242,6 +243,11 @@ class MainActivity:Activity(){
         return open(Intent.makeMainActivity(component))
     }
     private fun launch(i:Int){
+        if(i==3 && get("app3").isBlank()){
+            val maps=Intent.makeMainSelectorActivity(Intent.ACTION_MAIN,Intent.CATEGORY_APP_MAPS)
+            if(!open(maps))pick(i)
+            return
+        }
         val app=shortcut(i)?:return pick(i)
         if(startApp(app) && i==0 && on("overlay"))gauge.show("#%06X".format(accent and 0xffffff),on("hours12"),enabled)
     }
@@ -476,7 +482,7 @@ class MainActivity:Activity(){
             }
             row.addView(if(isShortcut)appIcon(slot,name,col) else Glyph(this,name,col),dp(27),dp(27))
             val title=when {
-                isShortcut -> shortcut(slot)?.name ?: if(name=="Calculator")"Calc" else name
+                isShortcut -> shortcut(slot)?.name ?: name
                 name=="Preferences" -> "Prefs"
                 else -> name
             }
@@ -1015,9 +1021,9 @@ class MainActivity:Activity(){
             put("overlay",(it==1).toString());render()
             if(it==1 && !Settings.canDrawOverlays(this))open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")))
         }
-        row("Dock apps",(1..3).map{shortcut(it)?.name?:"Slot $it"}){pick(it+1)}
+        row("Dock apps",(1..3).map{shortcut(it)?.name?:if(it==3)"Maps" else "Slot $it"}){pick(it+1)}
         row("Default launcher",listOf("Android Home settings")){open(Intent(Settings.ACTION_HOME_SETTINGS))}
-        row("C1 Drive   2.2.6",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
+        row("C1 Drive   2.2.7",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
     }
     private fun info(title:String,message:String){
         AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show()

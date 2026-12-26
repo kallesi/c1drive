@@ -92,7 +92,16 @@ class Glyph(ctx:Context,val icon:String,val color:Int):View(ctx){
             "Faults" -> {line(12,2,1,21);line(1,21,23,21);line(23,21,12,2);line(12,9,12,13);ring(12,17,.4f)}
             "Clock" -> {ring(12,12,10f);line(12,6,12,12);line(12,12,17,14)}
             "Files" -> {box(2,6,20,14);line(4,4,10,4)}
-            "Calculator" -> {box(4,2,16,20);line(8,7,16,7);for(y in listOf(12,17))for(x in listOf(9,15))ring(x,y,.6f)}
+            "Maps" -> {
+                c.drawPath(Path().apply{
+                    moveTo(12f,22f)
+                    cubicTo(10f,19f,4f,14f,4f,9f)
+                    cubicTo(4f,-1f,20f,-1f,20f,9f)
+                    cubicTo(20f,14f,14f,19f,12f,22f)
+                    close()
+                },pen)
+                ring(12,9,3f)
+            }
             else -> {box(3,3,18,18,5f);line(8,12,16,12);line(12,8,12,16)}
         }
         pen.style=Paint.Style.STROKE;pen.strokeWidth=1.65f

@@ -1,4 +1,4 @@
-# C1 Drive 2.2.6
+# C1 Drive 2.2.7
 
 I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive**. It started with my own Citroën C1 and a simple goal of making an aftermarket Android screen feel like it came with the car.
 
@@ -6,7 +6,7 @@ I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive*
 
 C1 Drive is a native Kotlin home screen and OBD2 dashboard for Android 6+ head units. The launcher works offline with no adapter, account or Bluetooth connection. The app requests no internet permission.
 
-[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.2.6/C1-Drive-2.2.6.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.2.6)
+[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.2.7/C1-Drive-2.2.7.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.2.7)
 
 ![Citroën C1 offline home](docs/screenshots/native-home.png)
 
@@ -73,7 +73,7 @@ Screenshots use a 1024 × 600 Android emulator and injected GPS readings.
 1. While parked, connect the head unit to Wi-Fi or a phone hotspot. Download the APK in the head unit’s browser. Allow installation from that browser if Android asks, then turn the permission off again.
 2. Open C1 Drive and test **Settings** (Android) and **Prefs** (C1 Drive). Select **Prefs → Default launcher** if you want Home to open C1 Drive. Some factory units restrict this setting.
 3. Turn on **Prefs → CarPlay / Auto button** to show the optional large shortcut. It defaults to off and keeps your choice of app when hidden. **Prefs → Button style** selects CarPlay, Android Auto, App icon or Text only. Long-press the large dock key or use **Primary app** to choose its launch target independently. Automatic detection looks for CPLink by default and common compatible receivers in Android Auto mode. A compatible receiver app and hardware are required. Changing the label does not change the receiver’s protocol.
-4. In **Prefs**, choose the shortcut side, vehicle, door count and paint. **Time format → 12-hour · AM/PM** changes the home clock, status clock and floating clock. The backdrop and controls follow the paint unless you pick a separate theme color. Drag the vehicle to orbit or select a view. Fixed side mode locks the view. Tap **3D** (or **Reset** in Wide and diagnostics) to return to the default camera.
+4. Tap **Maps** to open your installed maps app. Hold the shortcut to select another app or restore the default. Existing custom assignments are preserved. In **Prefs**, choose the shortcut side, vehicle, door count and paint. **Time format → 12-hour · AM/PM** changes the home clock, status clock and floating clock. The backdrop and controls follow the paint unless you pick a separate theme color. Drag the vehicle to orbit or select a view. Fixed side mode locks the view. Tap **3D** (or **Reset** in Wide and diagnostics) to return to the default camera.
 5. The optional floating clock (a gauge with diagnostics enabled) needs Android's display-over-other-apps permission. It follows the primary shortcut until dismissed or you return home.
 
 ![C1 Drive Preferences](docs/screenshots/native-preferences.png)
