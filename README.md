@@ -1,4 +1,4 @@
-# C1 Drive 2.2.3
+# C1 Drive 2.2.4
 
 I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive**. It started with my own Citroën C1 and a simple goal of making an aftermarket Android screen feel like it came with the car.
 
@@ -6,7 +6,7 @@ I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive*
 
 C1 Drive is a native Kotlin home screen and OBD2 dashboard for Android 6+ head units. The launcher works offline with no adapter, account or Bluetooth connection. The app requests no internet permission.
 
-[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.2.3/C1-Drive-2.2.3.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.2.3)
+[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.2.4/C1-Drive-2.2.4.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.2.4)
 
 ![Citroën C1 offline home](docs/screenshots/native-home.png)
 
@@ -121,7 +121,7 @@ cd native
 
 Output is `native/app/build/outputs/apk/release/app-release.apk`. Distribution builds use the existing development signing certificate for upgrade compatibility. A local build uses the local debug key unless you provide the original signing key. Keys are excluded from Git.
 
-The [native project](native/) runs without Node, Expo, Hermes or a game engine. It uses Android Views, Canvas and an on-demand CPU rasterizer with a single cached frame. The standard Dark and Light layouts use the [credited C1 model](ATTRIBUTION.md). The parked view combines a 1248 × 768 render and a separate view from below the floor, both rendered offline in Blender. For 1024 × 600 units, the app prefilters the body to 624 × 384. Dragging uses the simplified mesh at up to 480 pixels across, followed by a supersampled render up to 1088 pixels across on release. The app caches the current image until the view changes. Wide and diagnostics retain the six AI-generated studio illustrations for their parked Reset view. Dragging switches those layouts to the interactive mesh. In automatic driving view with road motion enabled, the visible wheel faces rotate with the scaled road distance while the body stays cached. Offline guides and vehicle data ship with the APK. The old TypeScript and Expo project is retained for reference and mesh regeneration. See [1.1.1](https://github.com/kallesi/c1drive/tree/v1.1.1) for the previous Android implementation.
+The [native project](native/) runs without Node, Expo, Hermes or a game engine. It uses Android Views, Canvas and an on-demand CPU rasterizer with a single cached frame. The Dark, Light and Wide layouts use the [credited C1 model](ATTRIBUTION.md). The parked view combines a 1248 × 768 render and a separate view from below the floor, both rendered offline in Blender. For 1024 × 600 units, the app prefilters the body to 624 × 384. Dragging uses the simplified mesh at up to 480 pixels across, followed by a supersampled render up to 1088 pixels across on release. The app caches the current image until the view changes. Compact diagnostics retain the six AI-generated studio illustrations for their parked Reset view. Dragging switches that view to the interactive mesh. In automatic driving view with road motion enabled, the visible wheel faces rotate with the scaled road distance while the body stays cached. Offline guides and vehicle data ship with the APK. The old TypeScript and Expo project is retained for reference and mesh regeneration. See [1.1.1](https://github.com/kallesi/c1drive/tree/v1.1.1) for the previous Android implementation.
 
 Independent project. See [model and trademark credits](ATTRIBUTION.md).
 

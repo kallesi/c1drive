@@ -585,8 +585,11 @@ class MainActivity:Activity(){
     private fun vehicleView(x:Int,compact:Boolean,hero:Boolean=false){
         val offset=if(live)307 else 326
         val road=DriveRoad(this,motion,day)
-        if(!hero)road.scaleX=-1f
-        val model=CarView(this,hero)
+        // Wide and the full-size Dark/Light layouts share one camera,
+        // projection and drag direction. Only the compact card faces right.
+        val showroom=!compact
+        if(!showroom)road.scaleX=-1f
+        val model=CarView(this,showroom)
         fun position(v:View){
             when{
                 hero->place(v,227,49,545,318)
@@ -598,7 +601,7 @@ class MainActivity:Activity(){
         fun driving()= !on("lite") && preset=="Reset" && roadSpeed()>=1.0
         var inMotion=driving()
         fun pose(moving:Boolean=false){
-            val home=hero && preset=="Reset"
+            val home=showroom && preset=="Reset"
             inMotion=driving()
             val camera=when{
                 inMotion -> drivePose(vehicle,doors,paint)
@@ -617,17 +620,17 @@ class MainActivity:Activity(){
             if(event.actionMasked==MotionEvent.ACTION_MOVE && !on("lite")){
                 if(preset=="Reset"){
                     if(inMotion){yaw=DRIVE_YAW;pitch=DRIVE_PITCH}
-                    else if(hero){yaw=HOME_YAW;pitch=HOME_PITCH}
+                    else if(showroom){yaw=HOME_YAW;pitch=HOME_PITCH}
                     road.update(0.0,null,null)
                 }
                 if(preset!="")labels.forEach{it.setTextColor(ink);if(hero)it.background=null}
                 preset=""
-                yaw+=(event.x-px)*(if(hero)-.011f else .011f)/scale
+                yaw+=(event.x-px)*(if(showroom)-.011f else .011f)/scale
                 pitch=(pitch+(event.y-py)*.008f/scale).coerceIn(.03f,1.565f)
-                pose(moving=hero)
+                pose(moving=showroom)
             }
             if(event.actionMasked==MotionEvent.ACTION_UP || event.actionMasked==MotionEvent.ACTION_CANCEL){
-                if(hero && preset=="" && !on("lite"))pose()
+                if(showroom && preset=="" && !on("lite"))pose()
                 updates.forEach{it()}
             }
             px=event.x;py=event.y;true
@@ -992,7 +995,7 @@ class MainActivity:Activity(){
         }
         row("Dock apps",(1..3).map{shortcut(it)?.name?:"Slot $it"}){pick(it+1)}
         row("Default launcher",listOf("Android Home settings")){open(Intent(Settings.ACTION_HOME_SETTINGS))}
-        row("C1 Drive   2.2.3",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
+        row("C1 Drive   2.2.4",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
     }
     private fun info(title:String,message:String){
         AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show()
