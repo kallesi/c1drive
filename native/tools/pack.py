@@ -5,7 +5,7 @@ import json
 import struct
 
 root = Path(__file__).resolve().parents[1]
-parts = json.loads((root.parent / 'src/three/car.json').read_text())
+parts = json.loads((root / 'tools/car.json').read_text())
 target = root / 'app/src/main/assets'
 for name, blocks in parts.items():
     if name == 'lenses':

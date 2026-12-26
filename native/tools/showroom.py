@@ -5,7 +5,7 @@ from mathutils import Vector
 from pathlib import Path
 src, target = sys.argv[sys.argv.index('--')+1:][:2]
 sys.argv=['convert.py',src]
-exec(Path('scripts/convert.py').read_text().split('def pack(')[0])
+exec(Path(__file__).with_name("convert.py").read_text().split('def pack(')[0])
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc=bpy.context.scene
 sc.render.engine='CYCLES'

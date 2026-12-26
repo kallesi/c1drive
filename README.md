@@ -114,7 +114,7 @@ Tap a reading for offline guidance referencing the 2010 C1 handbook. Gear and sh
 
 ## Build the native app
 
-Use JDK 17, Android SDK 34 and the checked-in wrapper.
+Open `native/` in Android Studio or use the checked-in Gradle wrapper with JDK 17 and Android SDK 34.
 
 ```sh
 cd native
@@ -123,10 +123,10 @@ cd native
 
 Output is `native/app/build/outputs/apk/release/app-release.apk`. Distribution builds use the existing development signing certificate for upgrade compatibility. A local build uses the local debug key unless you provide the original signing key. Keys are excluded from Git.
 
-The [native project](native/) runs without Node, Expo, Hermes or a game engine. It uses Android Views, Canvas and an on-demand CPU rasterizer with a single cached frame. Dark, Light, Wide and compact diagnostics all use the [credited C1 mesh](ATTRIBUTION.md) with the Trip camera, satin materials and contact shadows. Parked and moving views share the same cached body. Only the road and wheels animate when speed changes. Manual camera views use the same mesh at up to 480 pixels across during dragging, followed by a supersampled render up to 1088 pixels across on release. The APK excludes the former studio images. Offline guides and vehicle data ship with the APK. The old TypeScript and Expo project is retained for reference and mesh regeneration. See [1.1.1](https://github.com/kallesi/c1drive/tree/v1.1.1) for the previous Android implementation.
+The [Android app](native/) is written entirely in Kotlin. It uses Android Views, Canvas and an on-demand CPU rasterizer with a single cached frame. Dark, Light, Wide and compact diagnostics all use the [credited C1 mesh](ATTRIBUTION.md) with the Trip camera, satin materials and contact shadows. Parked and moving views share the same cached body. Only the road and wheels animate when speed changes. Manual camera views use the same mesh at up to 480 pixels across during dragging, followed by a supersampled render up to 1088 pixels across on release. The APK excludes the former studio images. Offline guides and vehicle data ship with the APK. The optional offline [asset tools](native/tools/) are only needed to regenerate vehicle assets.
 
 Independent project. See [model and trademark credits](ATTRIBUTION.md).
 
 ### Dealership demo updates
 
-Push updated PNGs or GIFs under `docs/screenshots/` to `main` using the existing filenames. The Update dealership demo workflow publishes their hashes and commit ID on the `demo-media` branch. The [website](https://kallesi.github.io/c1drive-web/#demo) reads that index and loads changed previews directly from the pinned commit. Use `native-home.png` for the homepage and `dark-paint-*.png` for Dark colour options. APK-only changes still require fresh captures.
+Push updated PNGs or GIFs under `docs/screenshots/` to `main` using the existing filenames. The Update dealership demo workflow publishes their hashes and commit ID on the `demo-media` branch. The [website](https://kallesi.github.io/c1drive-web/#demo) reads that index and loads changed previews directly from the pinned commit. Use `light.png` for the homepage and `dark-paint-*.png` for Dark colour options. APK-only changes still require fresh captures.

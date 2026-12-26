@@ -2,7 +2,7 @@
 import bpy as b, sys, os, math
 from mathutils import Vector
 from pathlib import Path
-src=Path("../scripts/convert.py").read_text().split("def pack(")[0]
+src=Path(__file__).with_name("convert.py").read_text().split("def pack(")[0]
 sys.argv=[sys.argv[0],sys.argv[sys.argv.index('--')+1]]
 scope={}
 exec(src,scope)

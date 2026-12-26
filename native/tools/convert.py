@@ -1,3 +1,4 @@
+from pathlib import Path
 import json, struct
 import sys, base64
 
@@ -213,4 +214,5 @@ def pack(arr, wheel):
 
 
 data = {k: pack(v, k == "wheel") for k, v in parts.items()}
-json.dump(data, open("src/three/car.json", "w"))
+with Path(__file__).with_name("car.json").open("w") as out:
+    json.dump(data, out)
