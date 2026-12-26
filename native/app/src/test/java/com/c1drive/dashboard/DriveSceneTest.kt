@@ -43,10 +43,36 @@ class DriveSceneTest {
         val renderer=Rasterizer{File("src/main/assets",it).inputStream()}
         for(profile in listOf("C1","107","Aygo"))for(doors in listOf("3","5")){
             val car=drivePose(profile,doors,0xff328aff.toInt())
-            val moving=renderer.draw(car,320,192,true).count{it!=0}
-            val orbit=renderer.draw(car.copy(driving=false),320,192,true).count{it!=0}
-            assertEquals(.83*.83,moving.toDouble()/orbit,.018)
+            val moving=renderer.draw(car,320,192).copyOf()
+            val orbit=renderer.draw(car.copy(driving=false),320,192).copyOf()
+            assertArrayEquals(moving,orbit)
         }
+    }
+    @Test fun tripFramesFitAllDashboardCards(){
+        val renderer=Rasterizer{File("src/main/assets",it).inputStream()}
+        for((w,h) in listOf(545 to 318,589 to 320,366 to 195,560 to 242)){
+            for(profile in listOf("C1","107","Aygo"))for(doors in listOf("3","5")){
+                val pixels=renderer.draw(drivePose(profile,doors,0xff328aff.toInt()),w,h)
+                assertTrue(pixels.count{it!=0}>w*h/8)
+                for(x in 0 until w){
+                    assertEquals(0,pixels[x])
+                    assertEquals(0,pixels[(h-1)*w+x])
+                }
+                for(y in 0 until h){
+                    assertEquals(0,pixels[y*w])
+                    assertEquals(0,pixels[(y+1)*w-1])
+                }
+            }
+        }
+    }
+    @Test fun changingPaintPreservesTripSilhouette(){
+        val renderer=Rasterizer{File("src/main/assets",it).inputStream()}
+        fun render(paint:Int)=renderer.draw(drivePose("C1","5",paint),545,318).copyOf()
+        val blue=render(0xff328aff.toInt())
+        val red=render(0xffe4464b.toInt())
+        assertTrue(blue.indices.count{blue[it]!=red[it]}>10000)
+        assertTrue(blue.indices.all{(blue[it]==0)==(red[it]==0)})
+        assertArrayEquals(blue,render(0xff328aff.toInt()))
     }
     @Test fun reducedChroma(){
         val tone=satin(0xff328aff.toInt())
@@ -67,6 +93,16 @@ class DriveSceneTest {
             assertEquals(scene.y(-1.317f,.783f),plane.rearY+radius,.001f)
             assertEquals(plane.yx/plane.xx,(plane.frontY-plane.rearY)/(plane.frontX-plane.rearX),.001f)
         }
+    }
+    @Test fun orbitProjectsWheelFacesOnVisibleSide(){
+        val side=Pose(0f,.035f,"C1","5",0)
+        val left=WheelPlane(545,318,side)
+        val right=WheelPlane(545,318,side.copy(yaw=PI.toFloat()))
+        assertEquals(1f,left.opacity,.001f)
+        assertEquals(545f,left.frontX+right.frontX,.001f)
+        assertEquals(left.rearY,right.rearY,.001f)
+        assertEquals(0f,WheelPlane(545,318,side.copy(pitch=1.565f)).opacity,.001f)
+        assertEquals(0f,WheelPlane(545,318,side.copy(yaw=1.571f)).opacity,.001f)
     }
     @Test fun wheelFaceHasTransparentCorners(){
         val side=WheelPlane.SIZE

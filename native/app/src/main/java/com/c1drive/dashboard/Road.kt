@@ -34,7 +34,6 @@ internal class DriveRoad(context:Context,private val motion:Motion,private val l
             removeCallbacks(redraw)
             previous=SystemClock.uptimeMillis()
             delay=next
-            if(next==0L)wheels?.update(metres,false)
             invalidate()
         }
     }
@@ -46,7 +45,7 @@ internal class DriveRoad(context:Context,private val motion:Motion,private val l
         previous=now
         canvas=c
         scene?.draw(this,metres,sun)
-        wheels?.update(metres,true)
+        wheels?.update(metres)
         removeCallbacks(redraw)
         postOnAnimationDelayed(redraw,delay-16)
     }
@@ -83,19 +82,20 @@ internal class RollingWheels(context:Context,private val car:CarView):View(conte
     private val projection=Matrix()
     private lateinit var plane:WheelPlane
     private var angle=0f
-    private var active=false
-    fun update(metres:Double,running:Boolean){
-        if(!active && !running)return
-        active=running
+    init { car.onFrameReady={projectWheels();invalidate()} }
+    fun update(metres:Double){
         angle=WheelPlane.degrees(metres)
         invalidate()
     }
-    override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){
-        plane=WheelPlane(w,h)
+    override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){projectWheels()}
+    private fun projectWheels(){
+        val pose=car.displayedPose ?: return
+        plane=WheelPlane(width,height,pose)
+        filter.alpha=(plane.opacity*255).roundToInt()
         projection.setValues(floatArrayOf(plane.xx,0f,0f,plane.yx,plane.yy,0f,0f,0f,1f))
     }
     override fun onDraw(canvas:Canvas){
-        if(!active || !car.hasDrivingFrame)return
+        if(!::plane.isInitialized || filter.alpha==0)return
         drawRim(canvas,plane.frontX,plane.frontY)
         drawRim(canvas,plane.rearX,plane.rearY)
     }

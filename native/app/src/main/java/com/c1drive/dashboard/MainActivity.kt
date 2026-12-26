@@ -264,13 +264,13 @@ class MainActivity:Activity(){
 
     private fun showroom(){
         place(Showroom(this,tone,day),0,0,1024,600)
-        val speed=txt("",10,90,220,140,116,ink,false,Gravity.CENTER)
+        val speed=txt("",5,89,230,149,122,ink,false,Gravity.CENTER)
         speed.typeface=Typeface.create("sans-serif-light",0)
         speed.letterSpacing=-.055f
-        txt(units[0],23,218,193,35,20,secondary,true,Gravity.CENTER)
-        val source=txt("",18,276,204,44,15,secondary,true,Gravity.CENTER)
+        txt(units[0],23,226,193,35,19,secondary,true,Gravity.CENTER)
+        val source=txt("",18,284,204,38,14,secondary,true,Gravity.CENTER)
         val meter=SpeedLine(this,highlight,day)
-        place(meter,53,259,134,13)
+        place(meter,48,269,144,10)
         button(View(this).also{place(it,14,92,209,243)}){
             if(!precise && !on("noGPS"))askGPS() else go("Trip")
         }
@@ -278,16 +278,14 @@ class MainActivity:Activity(){
         val time=txt("",693,4,299,49,26,ink,true,Gravity.RIGHT)
         val date=txt("",298,6,428,45,17,secondary,false,Gravity.CENTER)
         val formatter=SimpleDateFormat("EEEE, d MMMM",Locale.US)
-        panel(785,86,216,272,if(day)0x8cffffff.toInt() else 0x661e2a39,26)
-        val divider=if(day)0x16121c34 else 0x21ffffff
-        txt("Trip",807,93,144,48,20,ink,true)
-        place(Glyph(this,"Expand",secondary),957,106,22,22)
-        panel(807,142,171,1,divider,0)
+        val divider=if(day)0x20121c34 else 0x20ffffff
+        place(View(this).apply{setBackgroundColor(divider)},785,94,1,242)
+        txt("TRIP",810,79,132,34,14,secondary,true).letterSpacing=.15f
+        place(Glyph(this,"Expand",secondary),957,85,21,21)
         val stats=listOf("Distance","Moving time","Top speed").mapIndexed{i,name->
-            val y=152+i*65
-            place(Glyph(this,listOf("Road","Clock","Drive")[i],secondary),805,y+16,23,23)
-            txt(name,841,y,145,22,14,secondary)
-            txt("",840,y+20,146,34,22,ink,true)
+            val y=122+i*75
+            txt(name,809,y,178,22,15,secondary)
+            txt("",808,y+20,191,40,27,ink,true).apply{letterSpacing=-.025f}
         }
         button(View(this).also{it.contentDescription="Trip computer";place(it,785,86,216,272)},0,26){go("Trip")}
         var shown=""
@@ -306,10 +304,11 @@ class MainActivity:Activity(){
             stats[1].text="%02d:%02d:%02d".format(sec/3600,sec/60%60,sec%60)
             stats[2].text=(trip.peak*(if(on("mph"))2.23694 else 3.6)).roundToInt().toString()+" "+units[0]
         }
-        panel(14,420,996,74,if(day)0x95ffffff.toInt() else 0xaf151f2c.toInt(),22)
+        place(View(this).apply{setBackgroundColor(if(day)0xeef9fafc.toInt() else 0xef14171c.toInt())},0,418,1024,87)
+        place(View(this).apply{setBackgroundColor(divider)},0,418,1024,1)
         place(Glyph(this,"Media",highlight),37,442,30,30)
         music(57,420,425,true,integrated=true)
-        for(i in 0..2)panel(493+i*172,440,1,34,divider,0)
+        place(View(this).apply{setBackgroundColor(divider)},493,440,1,34)
         for((i,name) in listOf("Phone","Radio","Camera").withIndex()){
             val v=LinearLayout(this).apply{gravity=Gravity.CENTER}
             v.addView(appIcon(i+6,name,highlight),dp(24),dp(24))
@@ -423,7 +422,9 @@ class MainActivity:Activity(){
     private fun dock(){
         val y=if(split)512 else 503
         val h=if(split)70 else 78
-        if(split && !enabled)panel(-2,505,1028,98,if(day)0xfffafbff.toInt() else 0xff0f151f.toInt(),0) else if(split)panel(12,504,1000,86,surface,18) else panel(12,494,1000,96,0xe50b1421.toInt(),29)
+        val dockTop=if(split)502 else 493
+        place(View(this).apply{setBackgroundColor(if(day)white else 0xff0c0e11.toInt())},0,dockTop,1024,600-dockTop)
+        place(View(this).apply{setBackgroundColor(if(day)0x18000000 else 0x18ffffff)},0,dockTop,1024,1)
         val right=on("right")
         val key=LinearLayout(this).apply{gravity=Gravity.CENTER}
         val style=primaryStyle
@@ -469,7 +470,7 @@ class MainActivity:Activity(){
                 else -> name
             }
             row.addView(label(title,13,col,true).apply{setPadding(0,dp(6),0,0)})
-            button(row,if(selected) (if(day)0x181455cb else 0x1dffffff) else 0,16){
+            button(row,0,16){
                 when {
                     isShortcut -> launch(slot)
                     name=="Settings" -> open(Intent(Settings.ACTION_SETTINGS))
@@ -478,6 +479,7 @@ class MainActivity:Activity(){
             }
             if(isShortcut)row.setOnLongClickListener{pick(slot);true}
             place(row,origin+i*step,y,step-2,h)
+            if(selected)place(View(this).apply{background=box(highlight,2)},origin+i*step+step/2-14,dockTop,28,3)
         }
     }
     private fun render(){
@@ -493,7 +495,7 @@ class MainActivity:Activity(){
         }
         root.setBackgroundColor(night)
         if(page=="Drive"){
-            place(Studio(this,tone),0,0,1024,600)
+            place(Showroom(this,tone,false,wide=true),0,0,1024,600)
         }
         else root.background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(tint(tone,night,.78f),night))
         dock()
@@ -585,11 +587,7 @@ class MainActivity:Activity(){
     private fun vehicleView(x:Int,compact:Boolean,hero:Boolean=false){
         val offset=if(live)307 else 326
         val road=DriveRoad(this,motion,day)
-        // Wide and the full-size Dark/Light layouts share one camera,
-        // projection and drag direction. Only the compact card faces right.
-        val showroom=!compact
-        if(!showroom)road.scaleX=-1f
-        val model=CarView(this,showroom)
+        val model=CarView(this)
         fun position(v:View){
             when{
                 hero->place(v,227,49,545,318)
@@ -598,52 +596,43 @@ class MainActivity:Activity(){
             }
         }
         position(road)
-        fun driving()= !on("lite") && preset=="Reset" && roadSpeed()>=1.0
-        var inMotion=driving()
+        // Speed controls only the road and wheels, never the body or camera.
         fun pose(moving:Boolean=false){
-            val home=showroom && preset=="Reset"
-            inMotion=driving()
-            val camera=when{
-                inMotion -> drivePose(vehicle,doors,paint)
-                home -> Pose(HOME_YAW,HOME_PITCH,vehicle,doors,paint)
-                else -> Pose(yaw,pitch,vehicle,doors,paint)
-            }
-            model.request(camera,moving)
+            model.request(if(preset=="Reset")drivePose(vehicle,doors,paint)
+                else Pose(yaw,pitch,vehicle,doors,paint),moving)
         }
         if(!on("lite"))updates.add{
-            if(driving()!=inMotion)pose()
-            road.update(if(visible && inMotion && !on("still"))roadSpeed() else 0.0,solarLat,solarLon)
+            road.update(if(visible && preset=="Reset" && !on("still"))roadSpeed() else 0.0,solarLat,solarLon)
         }
         val labels=mutableListOf<TextView>()
         var px=0f;var py=0f
         model.setOnTouchListener{_,event->
             if(event.actionMasked==MotionEvent.ACTION_MOVE && !on("lite")){
                 if(preset=="Reset"){
-                    if(inMotion){yaw=DRIVE_YAW;pitch=DRIVE_PITCH}
-                    else if(showroom){yaw=HOME_YAW;pitch=HOME_PITCH}
+                    yaw=DRIVE_YAW;pitch=DRIVE_PITCH
                     road.update(0.0,null,null)
                 }
                 if(preset!="")labels.forEach{it.setTextColor(ink);if(hero)it.background=null}
                 preset=""
-                yaw+=(event.x-px)*(if(showroom)-.011f else .011f)/scale
+                yaw-=(event.x-px)*.011f/scale
                 pitch=(pitch+(event.y-py)*.008f/scale).coerceIn(.03f,1.565f)
-                pose(moving=showroom)
+                pose(moving=true)
             }
             if(event.actionMasked==MotionEvent.ACTION_UP || event.actionMasked==MotionEvent.ACTION_CANCEL){
-                if(showroom && preset=="" && !on("lite"))pose()
+                if(preset=="" && !on("lite"))pose()
                 updates.forEach{it()}
             }
             px=event.x;py=event.y;true
         }
         position(model)
-        road.wheels=RollingWheels(this,model).also{it.scaleX=road.scaleX;position(it)}
+        road.wheels=RollingWheels(this,model).also{position(it)}
         if(on("lite"))model.request(Pose(0f,.035f,vehicle,doors,paint)) else pose()
         val buttons=listOf("Side","Top","Chase","Reset")
         val y=if(hero)359 else if(compact)354 else if(live)328 else 417
         if(!on("lite")){
             if(!compact && !hero)panel(x+offset+62,y,456,54,0x8807101d.toInt(),27)
-            val active=if(day)0xeaffffff.toInt() else 0x393e5771
-            if(hero)panel(311,y+1,380,51,if(day)0x14162941 else 0x39030911,26)
+            val active=if(day)white else 0x29ffffff
+            if(hero)place(View(this).apply{background=box(if(day)0x13000000 else 0x46000000,26)},311,y+1,380,51)
             buttons.forEachIndexed{i,name->
                 val v=txt(if(hero && i==3)"3D" else name,if(hero)315+i*93 else if(compact)20+i*105 else x+offset+64+i*113,y+3,if(hero)92 else if(compact)104 else 112,48,16,if(preset==name)highlight else ink,true,Gravity.CENTER)
                 labels.add(v)
@@ -745,7 +734,7 @@ class MainActivity:Activity(){
         val stage=FrameLayout(this)
         stage.addView(Showroom(this,tone,false),-1,-1)
         stage.addView(road,-1,-1)
-        val car=CarView(this,true)
+        val car=CarView(this)
         stage.addView(car,-1,-1)
         road.wheels=RollingWheels(this,car).also{stage.addView(it,-1,-1)}
         place(stage,431,108,523,260)
@@ -796,7 +785,7 @@ class MainActivity:Activity(){
         val icons=keys.mapIndexed{i,k->
             val holder=FrameLayout(this)
             holder.contentDescription=listOf("Previous","Play or pause","Next")[i]
-            button(holder,if(i==1)accent else if(compact)0 else 0x14ffffff,32){player.key(k)}
+            button(holder,if(integrated)0 else if(i==1)accent else if(compact)0 else 0x14ffffff,32){player.key(k)}
             if(compact)place(holder,x+w-188+59*i,y+10,54,54) else place(holder,x+w*(2*i+1)/6-35,y+53,70,58)
             holder
         }
@@ -808,7 +797,8 @@ class MainActivity:Activity(){
                 icons.forEachIndexed{i,holder->
                     val glyph=listOf("Previous",if(player.playing)"Pause" else "Play","Next")[i]
                     holder.removeAllViews()
-                    holder.addView(Glyph(this,glyph,if(i==1)night else ink),FrameLayout.LayoutParams(dp(26),dp(26),Gravity.CENTER))
+                    val iconSize=dp(if(integrated && i==1)32 else 26)
+                    holder.addView(Glyph(this,glyph,if(i==1 && !integrated)night else ink),FrameLayout.LayoutParams(iconSize,iconSize,Gravity.CENTER))
                 }
             }
         }
@@ -995,7 +985,7 @@ class MainActivity:Activity(){
         }
         row("Dock apps",(1..3).map{shortcut(it)?.name?:"Slot $it"}){pick(it+1)}
         row("Default launcher",listOf("Android Home settings")){open(Intent(Settings.ACTION_HOME_SETTINGS))}
-        row("C1 Drive   2.2.4",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
+        row("C1 Drive   2.2.5",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
     }
     private fun info(title:String,message:String){
         AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show()

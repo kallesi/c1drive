@@ -20,8 +20,6 @@ internal fun satin(color:Int):Int {
 
 internal const val DRIVE_YAW=.62f
 internal const val DRIVE_PITCH=.29f
-internal const val HOME_YAW=.81f
-internal const val HOME_PITCH=.335f
 
 data class Pose(val yaw: Float, val pitch: Float, val model: String, val doors: String, val paint: Int, val driving:Boolean=false)
 
@@ -32,7 +30,7 @@ internal fun Pose.projection(w:Int,h:Int):Float {
     // The roof is shorter than the wheelbase. Fit both it and the lower body.
     val body=1.43f*cos(pitch)+2f*span*sin(pitch)
     val roof=1.99f*cos(pitch)+1.4f*sin(pitch)
-    return min(w/3.95f,h/(max(body,roof)+.07f)) * (if(driving).83f else 1f)
+    return min(w/3.95f,h/(max(body,roof)+.07f)) * .83f
 }
 
 private class Mesh(assets:(String)->InputStream,key:String) {
@@ -63,7 +61,7 @@ internal class Rasterizer(private val assets:(String)->InputStream) {
     private var pixels = IntArray(0)
     private var depth = FloatArray(0)
 
-    fun draw(pose: Pose, w: Int, h: Int, showroom:Boolean): IntArray {
+    fun draw(pose: Pose, w: Int, h: Int): IntArray {
         if (pixels.size != w*h) {
             pixels = IntArray(w*h)
             depth = FloatArray(w*h)
@@ -74,7 +72,7 @@ internal class Rasterizer(private val assets:(String)->InputStream) {
         val b = cos(pose.yaw)
         val c = sin(pose.pitch)
         val d = cos(pose.pitch)
-        val scale = if(showroom)pose.projection(w,h) else min(w/4.15f,h/(2.35f + c*(1.9f*abs(a)+.32f)))
+        val scale = pose.projection(w,h)
         palette[2] = satin(pose.paint)
         fun part(key: String, tx: Float = 0f, side: Int = 0) {
             val mesh = parts.getOrPut(key){Mesh(assets,key)}

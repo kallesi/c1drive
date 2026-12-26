@@ -95,17 +95,25 @@ internal class DriveScene(val w:Int,val h:Int,private val light:Boolean){
 
 // Both visible wheels use one small wheel-face texture. Project its local
 // horizontal and vertical axes through the same camera as the car mesh.
-internal class WheelPlane(w:Int,h:Int){
-    private val k=drivePose("","",0).projection(w,h)
-    private val scene=DriveScene(w,h,false)
-    val frontX=scene.x(1.104f,.783f)
-    val rearX=scene.x(-1.317f,.783f)
-    val frontY=scene.y(1.104f,.783f)-.293f*k*cos(DRIVE_PITCH)
-    val rearY=scene.y(-1.317f,.783f)-.293f*k*cos(DRIVE_PITCH)
+internal class WheelPlane(private val w:Int,private val h:Int,pose:Pose=drivePose("","",0)){
+    private val k=pose.projection(w,h)
+    private val a=sin(pose.yaw)
+    private val b=cos(pose.yaw)
+    private val c=sin(pose.pitch)
+    private val d=cos(pose.pitch)
+    private val side=if(b>=0).783f else -.783f
+    private fun x(axle:Float)=w*.5f+k*(side*a-axle*b)
+    private fun y(axle:Float)=h*.5f+k*((.69f-.293f)*d+c*(axle*a+side*b))
+    val frontX=x(1.104f)
+    val rearX=x(-1.317f)
+    val frontY=y(1.104f)
+    val rearY=y(-1.317f)
     private val size=.226f*k/(SIZE*.5f)
-    val xx=size*cos(DRIVE_YAW)
-    val yx=-size*sin(DRIVE_YAW)*sin(DRIVE_PITCH)
-    val yy=size*cos(DRIVE_PITCH)
+    val xx=size*b
+    val yx=-size*a*c
+    val yy=size*d
+    // At grazing angles the wheel arch occludes the face.
+    val opacity=((abs(b)*d-.24f)/.22f).coerceIn(0f,1f)
 
     companion object {
         const val SIZE=128

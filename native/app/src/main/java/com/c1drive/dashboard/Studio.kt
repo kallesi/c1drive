@@ -135,14 +135,14 @@ class Chart(ctx:Context,val accent:Int):View(ctx){
 }
 
 // Seamless cyclorama with a broad, paint-tinted softbox behind the vehicle.
-class Showroom(ctx:Context, private val tone:Int, private val day:Boolean):View(ctx) {
+class Showroom(ctx:Context, private val tone:Int, private val day:Boolean, private val wide:Boolean=false):View(ctx) {
     private val light = Paint(Paint.DITHER_FLAG)
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){
         if(w<=0 || h<=0)return
-        val base=if(day)0xffe6e9ef.toInt() else 0xff090e16.toInt()
-        val center=if(day)white else tint(0xff465364.toInt(),tone,.28f)
-        val middle=tint(base,tone,if(day).045f else .10f)
-        light.shader=RadialGradient(w*.49f,h*.46f,w*.61f,
+        val base=if(day)0xffe6e9ef.toInt() else 0xff101215.toInt()
+        val center=if(day)white else tint(0xff45494f.toInt(),tone,.21f)
+        val middle=tint(base,tone,if(day).035f else .06f)
+        light.shader=RadialGradient(w*(if(wide).68f else .49f),h*.44f,w*.55f,
             intArrayOf(center,middle,base),floatArrayOf(.06f,.61f,1f),Shader.TileMode.CLAMP)
     }
     override fun onDraw(canvas:Canvas)=canvas.drawPaint(light)

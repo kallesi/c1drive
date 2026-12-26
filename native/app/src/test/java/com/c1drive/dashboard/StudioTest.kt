@@ -24,7 +24,8 @@ class StudioTest {
         for(yaw in 0..360 step 5) for(pitch in 0..90 step 5){
             val pose=Pose(Math.toRadians(yaw.toDouble()).toFloat(),Math.toRadians(pitch.toDouble()).toFloat(),"C1","5",0)
             val k=pose.projection(545,318)
-            assertTrue(k in 65f..139f)
+            // All camera angles use the Trip framing, including manual orbit.
+            assertTrue(k in (65f*.83f)..(139f*.83f))
             assertEquals(2*k,pose.projection(1090,636),.001f)
         }
     }

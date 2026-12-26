@@ -61,7 +61,6 @@ private fun drawCar(g:Graphics2D,model:BufferedImage,pose:Pose){
 fun main(args:Array<String>){
     val dir=File(args[0])
     val renderer=Rasterizer{File("native/app/src/main/assets",it).inputStream()}
-    val plane=WheelPlane(545,318)
     val wheel=BufferedImage(WheelPlane.SIZE,WheelPlane.SIZE,BufferedImage.TYPE_INT_ARGB)
     wheel.setRGB(0,0,wheel.width,wheel.height,WheelPlane.pixels,0,wheel.width)
     val road=DriveScene(545,318,false)
@@ -74,10 +73,10 @@ fun main(args:Array<String>){
         val car=BufferedImage(1090,636,BufferedImage.TYPE_INT_ARGB)
         for(i in 0 until count){
             val angle=2*PI*i/count
-            val pose=Pose(if(orbit)(.41+.64*cos(angle)).toFloat() else DRIVE_YAW,
-                if(orbit)(.26+.098*cos(angle-.55)).toFloat() else DRIVE_PITCH,
+            val pose=Pose(if(orbit)(DRIVE_YAW+.58*sin(angle)).toFloat() else DRIVE_YAW,
+                if(orbit)(DRIVE_PITCH+.09*sin(angle*2)).toFloat() else DRIVE_PITCH,
                 "C1","5",0xff328aff.toInt(),driving=!orbit)
-            if(i==0 || orbit)car.setRGB(0,0,1090,636,renderer.draw(pose,1090,636,true),0,1090)
+            if(i==0 || orbit)car.setRGB(0,0,1090,636,renderer.draw(pose,1090,636),0,1090)
             val image=BufferedImage(1024,600,BufferedImage.TYPE_INT_RGB)
             val g=image.createGraphics()
             g.drawImage(plate,0,0,null)
@@ -89,12 +88,14 @@ fun main(args:Array<String>){
             if(!orbit)road.draw(DesktopInk(g),96.0*i/count,sun)
             val view=g.transform
             drawCar(g,car,pose)
-            if(!orbit){
+            val plane=WheelPlane(545,318,pose)
+            if(plane.opacity>0f){
+                g.composite=java.awt.AlphaComposite.SrcOver.derive(plane.opacity)
                 fun rim(x:Float,y:Float){
                     g.transform=view
                     g.translate(x.toDouble(),y.toDouble())
                     g.transform(AffineTransform(plane.xx,plane.yx,0f,plane.yy,0f,0f))
-                    g.rotate(Math.toRadians(WheelPlane.degrees(96.0*i/count).toDouble()))
+                    g.rotate(Math.toRadians(WheelPlane.degrees(if(orbit)0.0 else 96.0*i/count).toDouble()))
                     g.drawImage(wheel,-wheel.width/2,-wheel.height/2,null)
                 }
                 rim(plane.frontX,plane.frontY)

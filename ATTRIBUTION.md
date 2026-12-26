@@ -16,7 +16,9 @@ Version 2.1.2 uses AI-generated studio illustrations for the three-door and five
 
 The Android Auto glyph is from [Simple Icons 11.15.0](https://github.com/simple-icons/simple-icons/blob/11.15.0/icons/androidauto.svg). Android Auto and CarPlay are trademarks of Google and Apple respectively. The launcher provides shortcuts to third-party apps and is independent of those brands.
 
-## 2.2 showroom
+## Archived 2.2 showroom
+
+Since 2.2.5 the launcher uses the credited mesh in all layouts. The legacy PNG and WebP files remain in the source archive and are excluded from the APK.
 
 The six body renders and corresponding floor views in `native/app/src/main/assets/showroom` adapt the same 3DDomino C1 credited above. They retain the CC BY 4.0 licence. The renders use the geometry before mobile vertex reduction, with custom studio lighting, paint, glazing, trim and alternate badges. The GIFs show the model in the launcher with simulated data.
 
