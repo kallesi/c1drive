@@ -196,7 +196,7 @@ internal class GearTipSpan(private val height:Float):android.text.style.Replacem
             top=ascent
             bottom=descent
         }
-        return ceil(height*1.95f).toInt()
+        return ceil(height*2.2f).toInt()
     }
     override fun draw(c:Canvas,text:CharSequence,start:Int,end:Int,x:Float,top:Int,y:Int,bottom:Int,paint:Paint){
         c.save()
@@ -205,20 +205,22 @@ internal class GearTipSpan(private val height:Float):android.text.style.Replacem
         c.scale(unit,unit)
         pen.style=Paint.Style.FILL
         pen.color=0xff1859bd.toInt()
-        c.drawRoundRect(0f,0f,78f,40f,20f,20f,pen)
+        c.drawRoundRect(0f,0f,88f,40f,20f,20f,pen)
         pen.color=Color.WHITE
         pen.textSize=29f
-        c.drawText(text,end-1,end,54f,20f-(pen.ascent()+pen.descent())*.5f,pen)
+        c.drawText(text,end-1,end,65f,20f-(pen.ascent()+pen.descent())*.5f,pen)
         pen.style=Paint.Style.STROKE
-        pen.strokeWidth=2.2f
-        c.translate(0f,2.5f) // Centre the bulb, including the rays and base, beside the numeral.
-        c.drawCircle(23f,17f,7f,pen)
-        c.drawLine(20f,27f,26f,27f,pen)
-        c.drawLine(22f,30f,24f,30f,pen)
-        for(i in 0..4){
-            c.drawLine(10f,17f,12f,17f,pen)
-            c.rotate(45f,23f,17f)
-        }
+        // A manual shift gate points to the suggested gear. GPS cannot infer up/down.
+        pen.strokeWidth=2.35f
+        c.drawLine(13f,20f,31f,20f,pen)
+        c.drawLine(13f,11f,13f,29f,pen)
+        c.drawLine(22f,14f,22f,29f,pen)
+        c.drawLine(31f,11f,31f,29f,pen)
+        pen.style=Paint.Style.FILL
+        c.drawCircle(22f,11.5f,3.4f,pen)
+        pen.style=Paint.Style.STROKE
+        c.drawLine(41f,15f,46f,20f,pen)
+        c.drawLine(46f,20f,41f,25f,pen)
         c.restore()
     }
 }
