@@ -18,6 +18,11 @@ object Engine {
         rpm<1400 && g!="1" -> " ↓"
         else -> ""
     }
+    fun shiftHint(gear:String,rpm:Double)=when(shift(gear,rpm)){
+        " ↑" -> "↑ Shift up"
+        " ↓" -> "↓ Shift down"
+        else -> ""
+    }
     private val voltage=Regex("""(?:ATRV\s*)?(\d{1,2}(?:\.\d+)?)\s*V\s*>?""")
     private val header=Regex("^(7E[89A-F]|18DAF1..)")
     private val hex=Regex("[0-9A-F]+")

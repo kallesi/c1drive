@@ -8,8 +8,8 @@ android {
         applicationId 'com.c1drive.dashboard'
         minSdk 23
         targetSdk 34
-        versionCode 9
-        versionName "2.2.1"
+        versionCode 10
+        versionName "2.2.2"
     }
     signingConfigs {
         debug { if (file('debug.keystore').exists()) storeFile file('debug.keystore') }

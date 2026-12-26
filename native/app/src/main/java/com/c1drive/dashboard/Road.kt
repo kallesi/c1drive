@@ -11,6 +11,7 @@ internal class DriveRoad(context:Context,private val motion:Motion,private val l
     private val pen=Paint(Paint.ANTI_ALIAS_FLAG)
     private lateinit var canvas:Canvas
     private var scene:DriveScene?=null
+    var wheels:RollingWheels?=null
     private var metres=0.0
     private val redraw=Runnable{invalidate()}
     private var speed=0.0
@@ -33,6 +34,7 @@ internal class DriveRoad(context:Context,private val motion:Motion,private val l
             removeCallbacks(redraw)
             previous=SystemClock.uptimeMillis()
             delay=next
+            if(next==0L)wheels?.update(metres,false)
             invalidate()
         }
     }
@@ -44,6 +46,7 @@ internal class DriveRoad(context:Context,private val motion:Motion,private val l
         previous=now
         canvas=c
         scene?.draw(this,metres,sun)
+        wheels?.update(metres,true)
         removeCallbacks(redraw)
         postOnAnimationDelayed(redraw,delay-16)
     }
@@ -66,5 +69,42 @@ internal class DriveRoad(context:Context,private val motion:Motion,private val l
         pen.color=color
         pen.strokeWidth=size
         canvas.drawLine(x,y,u,v,pen)
+    }
+}
+
+// A separate overlay keeps CarView and its shadow cached during motion.
+internal class RollingWheels(context:Context,private val car:CarView):View(context){
+    companion object{
+        private val rim by lazy {
+            Bitmap.createBitmap(WheelPlane.pixels,WheelPlane.SIZE,WheelPlane.SIZE,Bitmap.Config.ARGB_8888)
+        }
+    }
+    private val filter=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val projection=Matrix()
+    private lateinit var plane:WheelPlane
+    private var angle=0f
+    private var active=false
+    fun update(metres:Double,running:Boolean){
+        if(!active && !running)return
+        active=running
+        angle=WheelPlane.degrees(metres)
+        invalidate()
+    }
+    override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){
+        plane=WheelPlane(w,h)
+        projection.setValues(floatArrayOf(plane.xx,0f,0f,plane.yx,plane.yy,0f,0f,0f,1f))
+    }
+    override fun onDraw(canvas:Canvas){
+        if(!active || !car.hasDrivingFrame)return
+        drawRim(canvas,plane.frontX,plane.frontY)
+        drawRim(canvas,plane.rearX,plane.rearY)
+    }
+    private fun drawRim(c:Canvas,x:Float,y:Float){
+        c.save()
+        c.translate(x,y)
+        c.concat(projection)
+        c.rotate(angle)
+        c.drawBitmap(rim,-rim.width*.5f,-rim.height*.5f,filter)
+        c.restore()
     }
 }

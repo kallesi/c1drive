@@ -92,3 +92,50 @@ internal class DriveScene(val w:Int,val h:Int,private val light:Boolean){
         }
     }
 }
+
+// Both visible wheels use one small wheel-face texture. Project its local
+// horizontal and vertical axes through the same camera as the car mesh.
+internal class WheelPlane(w:Int,h:Int){
+    private val k=drivePose("","",0).projection(w,h)
+    private val scene=DriveScene(w,h,false)
+    val frontX=scene.x(1.104f,.783f)
+    val rearX=scene.x(-1.317f,.783f)
+    val frontY=scene.y(1.104f,.783f)-.293f*k*cos(DRIVE_PITCH)
+    val rearY=scene.y(-1.317f,.783f)-.293f*k*cos(DRIVE_PITCH)
+    private val size=.226f*k/(SIZE*.5f)
+    val xx=size*cos(DRIVE_YAW)
+    val yx=-size*sin(DRIVE_YAW)*sin(DRIVE_PITCH)
+    val yy=size*cos(DRIVE_PITCH)
+
+    companion object {
+        const val SIZE=128
+        // At the road's quarter-scale pace, 96 m is 13 complete turns
+        // of a 294 mm radius tire. This keeps the distance wrap seamless.
+        fun degrees(metres:Double)=(-metres*13*360/96%360).toFloat()
+        val pixels by lazy {
+            IntArray(SIZE*SIZE){index->
+                val x=(index%SIZE+.5)/SIZE*2-1
+                val y=(index/SIZE+.5)/SIZE*2-1
+                val radius=hypot(x,y)
+                val theta=atan2(y,x)
+                val half=PI/3
+                val wedge=abs((theta+7*half)%(2*half)-half)
+                val spoke=abs(wedge-(.17+.18*radius))
+                val metal=(155+30*cos(theta*2)+20*radius).toInt()
+                val grey=when {
+                    radius>1 -> return@IntArray 0
+                    radius>.965 -> 73
+                    radius>.88 -> metal+15
+                    radius<.13 -> 48
+                    radius<.19 -> 199
+                    radius<.32 -> metal-18
+                    spoke < .085/radius -> metal
+                    spoke < .11/radius -> 89
+                    radius>.77 -> 36
+                    else -> 58
+                }
+                (0xff shl 24) or (grey shl 16) or ((grey+5) shl 8) or (grey+13)
+            }
+        }
+    }
+}

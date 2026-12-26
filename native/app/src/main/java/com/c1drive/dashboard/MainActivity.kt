@@ -395,6 +395,7 @@ class MainActivity:Activity(){
                 val y=134+(i-1)/2*86
                 panel(x,y,246,76,tile,12)
                 txt(names[i],x+16,y+5,213,26,14,secondary)
+                val hint=if(i==1)txt("",x+113,y+5,118,26,14,highlight,true,Gravity.RIGHT) else null
                 val v=txt("",x+16,y+29,218,40,22,ink,true)
                 button(View(this).also{place(it,x,y,246,76)}){guide(i)}
                 updates.add{
@@ -402,9 +403,11 @@ class MainActivity:Activity(){
                     if(i==1){
                         arc.values=listOf(if(data[1].isFinite())data[1] else 0.0)
                         arc.invalidate()
+                        hint?.text=""
                         if(hasObdSpeed() && data[1].isFinite()){
                             val gear=Engine.gear(data[0],data[1],get("scale","1").toDouble())
-                            tail="   ·   "+gear+if(on("noEco") || gear=="—")"" else Engine.shift(gear,data[1])
+                            tail="  ·  "+gear
+                            if(!on("noEco"))hint?.text=Engine.shiftHint(gear,data[1])
                         }
                     }
                     v.text=value(i)+" "+units[i]+tail
@@ -628,6 +631,7 @@ class MainActivity:Activity(){
             px=event.x;py=event.y;true
         }
         position(model)
+        road.wheels=RollingWheels(this,model).also{it.scaleX=road.scaleX;position(it)}
         if(on("lite"))model.request(Pose(0f,.035f,vehicle,doors,paint)) else pose()
         val buttons=listOf("Side","Top","Chase","Reset")
         val y=if(hero)359 else if(compact)354 else if(live)328 else 417
@@ -738,6 +742,7 @@ class MainActivity:Activity(){
         stage.addView(road,-1,-1)
         val car=CarView(this,true)
         stage.addView(car,-1,-1)
+        road.wheels=RollingWheels(this,car).also{stage.addView(it,-1,-1)}
         place(stage,431,108,523,260)
         car.request(drivePose(vehicle,doors,paint))
         road.update(spec.preview(previewLevel),solarLat,solarLon)
@@ -985,7 +990,7 @@ class MainActivity:Activity(){
         }
         row("Dock apps",(1..3).map{shortcut(it)?.name?:"Slot $it"}){pick(it+1)}
         row("Default launcher",listOf("Android Home settings")){open(Intent(Settings.ACTION_HOME_SETTINGS))}
-        row("C1 Drive   2.1.2",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
+        row("C1 Drive   2.2.2",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
     }
     private fun info(title:String,message:String){
         AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show()

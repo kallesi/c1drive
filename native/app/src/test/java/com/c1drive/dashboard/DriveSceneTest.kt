@@ -52,4 +52,27 @@ class DriveSceneTest {
         val tone=satin(0xff328aff.toInt())
         assertTrue((tone and 255)-(tone ushr 16 and 255) in 90..140)
     }
+
+    @Test fun rollingDistanceWrapsSeamlessly(){
+        assertEquals(0f,WheelPlane.degrees(0.0),.001f)
+        assertEquals(-48.75f,WheelPlane.degrees(1.0),.001f)
+        assertEquals(WheelPlane.degrees(.25),WheelPlane.degrees(96.25),.001f)
+    }
+    @Test fun wheelsFollowBothAxles(){
+        for((w,h) in listOf(545 to 318,366 to 195,720 to 320)){
+            val plane=WheelPlane(w,h)
+            val scene=DriveScene(w,h,false)
+            val radius=.293f*drivePose("C1","5",0).projection(w,h)*cos(DRIVE_PITCH)
+            assertEquals(scene.y(1.104f,.783f),plane.frontY+radius,.001f)
+            assertEquals(scene.y(-1.317f,.783f),plane.rearY+radius,.001f)
+            assertEquals(plane.yx/plane.xx,(plane.frontY-plane.rearY)/(plane.frontX-plane.rearX),.001f)
+        }
+    }
+    @Test fun wheelFaceHasTransparentCorners(){
+        val side=WheelPlane.SIZE
+        val face=WheelPlane.pixels
+        assertEquals(0,face.first())
+        assertEquals(255,face[side/2] ushr 24)
+        assertEquals(255,face[side*side/2+side/2] ushr 24)
+    }
 }

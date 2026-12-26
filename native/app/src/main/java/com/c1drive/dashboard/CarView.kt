@@ -22,6 +22,7 @@ class CarView(context: android.content.Context, private val showroom:Boolean=fal
     }
     private var pose: Pose? = null
     private var frame: Frame? = null
+    internal val hasDrivingFrame get()=frame?.key?.pose?.driving==true
     private var busy = false
     private var dragging = false
     private val filter = Paint(Paint.FILTER_BITMAP_FLAG)

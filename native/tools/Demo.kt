@@ -61,10 +61,13 @@ private fun drawCar(g:Graphics2D,model:BufferedImage,pose:Pose){
 fun main(args:Array<String>){
     val dir=File(args[0])
     val renderer=Rasterizer{File("native/app/src/main/assets",it).inputStream()}
+    val plane=WheelPlane(545,318)
+    val wheel=BufferedImage(WheelPlane.SIZE,WheelPlane.SIZE,BufferedImage.TYPE_INT_ARGB)
+    wheel.setRGB(0,0,wheel.width,wheel.height,WheelPlane.pixels,0,wheel.width)
     val road=DriveScene(545,318,false)
     val now=Calendar.getInstance().apply{set(Calendar.HOUR_OF_DAY,args[1].toInt());set(Calendar.MINUTE,args[2].toInt())}
     val sun=skyAt(now,null,null)
-    for(orbit in listOf(false,true)){
+    for(orbit in if(args.getOrNull(3)=="drive")listOf(false) else listOf(false,true)){
         val tag=if(orbit)"orbit" else "drive"
         val plate=ImageIO.read(File(dir,if(orbit)"sceneplate1.png" else "sceneplate0.png"))
         val count=if(orbit)125 else 160
@@ -84,7 +87,19 @@ fun main(args:Array<String>){
             g.translate(227,49)
             g.clipRect(0,0,545,311)
             if(!orbit)road.draw(DesktopInk(g),96.0*i/count,sun)
+            val view=g.transform
             drawCar(g,car,pose)
+            if(!orbit){
+                fun rim(x:Float,y:Float){
+                    g.transform=view
+                    g.translate(x.toDouble(),y.toDouble())
+                    g.transform(AffineTransform(plane.xx,plane.yx,0f,plane.yy,0f,0f))
+                    g.rotate(Math.toRadians(WheelPlane.degrees(96.0*i/count).toDouble()))
+                    g.drawImage(wheel,-wheel.width/2,-wheel.height/2,null)
+                }
+                rim(plane.frontX,plane.frontY)
+                rim(plane.rearX,plane.rearY)
+            }
             g.dispose()
             ImageIO.write(image,"png",File(dir,"$tag$i.png"))
         }

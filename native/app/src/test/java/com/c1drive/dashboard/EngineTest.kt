@@ -41,6 +41,12 @@ class EngineTest {
             assertEquals((i+1).toString(),Engine.gear(v*1.1,2000.0,1.1))
         }
     }
+    @Test fun shiftLabels(){
+        assertEquals("↑ Shift up",Engine.shiftHint("3",2600.0))
+        assertEquals("↓ Shift down",Engine.shiftHint("4",1399.0))
+        for((gear,rpm) in listOf("N" to 3300.0,"5" to 2800.0,"1" to 990.0,"3" to 1400.0))
+            assertEquals("",Engine.shiftHint(gear,rpm))
+    }
     @Test fun shift(){
         assertEquals(" ↑",Engine.shift("3",2600.0))
         assertEquals("",Engine.shift("5",2900.0))
