@@ -12,6 +12,24 @@ object Engine {
         val closest=errors.minOrNull()!!
         return if(closest<.19) (1+errors.indexOf(closest)).toString() else "N"
     }
+    // A speed-only cruising suggestion, never a measurement of the engaged gear.
+    // Prefer the tallest gear allowing ~1700 rpm, with a small deadband for GPS jitter.
+    fun suggestedGear(kmh:Double, scale:Double=1.0, previous:Int?=null):Int? {
+        if(!kmh.isFinite() || kmh<5 || !scale.isFinite() || scale<=0)return null
+        var result=1
+        for(i in 1 until ratios.size){
+            val threshold=ratios[i]*scale*1.7
+            val margin=when { previous==null -> 0.0; previous>i -> -1.5; else -> 1.5 }
+            if(kmh>=threshold+margin) result=i+1
+        }
+        return result
+    }
+    fun obdGear(active:Boolean, speed:Double, rpm:Double, speedAge:Long, rpmAge:Long, scale:Double):String? {
+        if(!active || speedAge !in 0..3000 || rpmAge !in 0..3000 || !speed.isFinite() || !rpm.isFinite())return null
+        return gear(speed,rpm,scale)
+    }
+    fun hintsEnabled(gear:String?, optedOut:Boolean=false)=gear!=null && !optedOut
+
     fun shift(g:String,rpm:Double)=when {
         g=="N" -> ""
         rpm>=2600 && g!="5" -> " ↑"

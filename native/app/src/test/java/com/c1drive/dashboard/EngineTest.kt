@@ -4,6 +4,34 @@ import org.junit.Test
 import org.junit.Assert.*
 
 class EngineTest {
+    @Test fun gpsOffersCruisingGearsButNeverInfersEngagedGear(){
+        for((i,kmh) in listOf(10.0,30.0,42.0,54.0,75.0).withIndex()){
+            assertEquals(i+1,Engine.suggestedGear(kmh))
+            assertNull(Engine.obdGear(false,kmh,2000.0,0,0,1.0))
+        }
+        for(v in listOf(Double.NaN,Double.POSITIVE_INFINITY,-1.0,0.0,4.9))assertNull(Engine.suggestedGear(v))
+    }
+    @Test fun gpsSuggestionResistsBoundaryJitter(){
+        val edge=1.7*Engine.ratios[3]
+        assertEquals(3,Engine.suggestedGear(edge+1,previous=3))
+        assertEquals(4,Engine.suggestedGear(edge-1,previous=4))
+        assertEquals(3,Engine.suggestedGear(edge-2,previous=4))
+        assertEquals(4,Engine.suggestedGear(edge+2,previous=3))
+    }
+    @Test fun shiftSwitchRequiresBothFreshObdReadings(){
+        val gear=Engine.obdGear(true,59.0,2631.0,0,3000,1.0)
+        assertEquals("3",gear)
+        assertTrue(Engine.hintsEnabled(gear))
+        assertFalse(Engine.hintsEnabled(gear,true))
+        for(stale in listOf(Engine.obdGear(true,59.0,2631.0,3001,0,1.0),
+                Engine.obdGear(true,59.0,2631.0,0,3001,1.0),
+                Engine.obdGear(true,59.0,Double.NaN,0,0,1.0),
+                Engine.obdGear(true,Double.NaN,2631.0,0,0,1.0))){
+            assertNull(stale)
+            assertFalse(Engine.hintsEnabled(stale))
+        }
+    }
+
     @Test fun rpm(){assertEquals(2000.0,Engine.decode(1,"010C\r41 0C 1F 40>"))}
     @Test fun speed(){assertEquals(100.0,Engine.decode(0,"SEARCHING...\r410D64"))}
     @Test fun temperature(){assertEquals(90.0,Engine.decode(2,"410582"))}

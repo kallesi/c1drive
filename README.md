@@ -1,4 +1,4 @@
-# C1 Drive 2.2.7
+# C1 Drive 2.2.8
 
 I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive**. It started with my own Citroën C1 and a simple goal of making an aftermarket Android screen feel like it came with the car.
 
@@ -6,7 +6,7 @@ I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive*
 
 C1 Drive is a native Kotlin home screen and OBD2 dashboard for Android 6+ head units. The launcher works offline with no adapter, account or Bluetooth connection. The app requests no internet permission.
 
-[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.2.7/C1-Drive-2.2.7.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.2.7)
+[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.2.8/C1-Drive-2.2.8.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.2.8)
 
 ![Citroën C1 offline home](docs/screenshots/native-home.png)
 
@@ -102,7 +102,9 @@ Tap a reading for offline guidance referencing the 2010 C1 handbook. Gear and sh
 
 ### Shift recommendations and handbook guidance
 
-With OBD2 and shift hints enabled, the 1.0 manual profile suggests shifting up at 2,600 rpm or above in gears 1–4 and down below 1,400 rpm in gears 2–5. Gear is estimated from speed and RPM. These examples use simulated readings.
+**Prefs → Shift arrows** defaults to on with fresh OBD speed and RPM. It switches off while either signal is unavailable and remembers your preference on reconnect. The simulator can demonstrate both arrows. With shift arrows enabled, the 1.0 manual profile suggests shifting up at 2,600 rpm or above in gears 1–4 and down below 1,400 rpm in gears 2–5. Gear is estimated from speed and RPM. These examples use simulated readings.
+
+**Prefs → GPS suggested gear** is a separate preference. The blue lightbulb and number show only a suggested cruising gear based on speed and the calibrated C1 ratios. It aims for at least 1,700 rpm where possible, with a small buffer to avoid flicker. Below 5 km/h or without a recent fix the suggestion disappears. It cannot detect the engaged gear, clutch, load or gradient. Use your judgment when accelerating or climbing.
 
 ![Shift up](docs/screenshots/upshift.png)
 ![Shift down](docs/screenshots/downshift.png)

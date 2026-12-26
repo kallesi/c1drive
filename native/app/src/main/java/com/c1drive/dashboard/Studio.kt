@@ -92,6 +92,10 @@ class Glyph(ctx:Context,val icon:String,val color:Int):View(ctx){
             "Faults" -> {line(12,2,1,21);line(1,21,23,21);line(23,21,12,2);line(12,9,12,13);ring(12,17,.4f)}
             "Clock" -> {ring(12,12,10f);line(12,6,12,12);line(12,12,17,14)}
             "Files" -> {box(2,6,20,14);line(4,4,10,4)}
+            "Shift" -> {
+                pen.strokeWidth=2.8f
+                line(12,21,12,4);line(5,11,12,4);line(19,11,12,4)
+            }
             "Maps" -> {
                 c.drawPath(Path().apply{
                     moveTo(12f,22f)
@@ -112,13 +116,14 @@ class Chart(ctx:Context,val accent:Int):View(ctx){
     var values=emptyList<Double>()
     var limit=100.0
     var rpm=false
+    var light=false
     var signed=false
     private val pen=Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeCap=Paint.Cap.ROUND}
     override fun onDraw(c:Canvas){
         val h=height.toFloat();val w=width.toFloat()
         if(rpm){
             pen.strokeWidth=h*.09f
-            pen.color=0x40ffffff
+            pen.color=if(light)0x30182339 else 0x40ffffff
             val v=(values.lastOrNull() ?:0.0).toFloat()
             val r=RectF(.06f*w,.08f*h,.94f*w,1.91f*h)
             c.drawArc(r,190f,160f,false,pen)
@@ -173,5 +178,47 @@ class SpeedLine(ctx:Context,private val accent:Int,private val day:Boolean):View
         val end=3f+(width-6f)*speed/160f
         canvas.drawLine(3f,mid,end,mid,pen)
         canvas.drawCircle(end,mid,height*.23f,pen)
+    }
+}
+
+// A tip, not the gear engaged. The underlying text is available to accessibility services.
+internal class GearTipSpan(private val height:Float):android.text.style.ReplacementSpan(){
+    private val pen=Paint(Paint.ANTI_ALIAS_FLAG).apply{
+        strokeCap=Paint.Cap.ROUND
+        typeface=Typeface.DEFAULT_BOLD
+        textAlign=Paint.Align.CENTER
+    }
+    override fun getSize(paint:Paint,text:CharSequence,start:Int,end:Int,fm:Paint.FontMetricsInt?):Int{
+        fm?.apply{
+            val mid=(paint.ascent()+paint.descent())*.5f
+            ascent=floor(mid-height/2).toInt()
+            descent=ceil(mid+height/2).toInt()
+            top=ascent
+            bottom=descent
+        }
+        return ceil(height*1.95f).toInt()
+    }
+    override fun draw(c:Canvas,text:CharSequence,start:Int,end:Int,x:Float,top:Int,y:Int,bottom:Int,paint:Paint){
+        c.save()
+        c.translate(x,(top+bottom-height)*.5f)
+        val unit=height/40f
+        c.scale(unit,unit)
+        pen.style=Paint.Style.FILL
+        pen.color=0xff1859bd.toInt()
+        c.drawRoundRect(0f,0f,78f,40f,20f,20f,pen)
+        pen.color=Color.WHITE
+        pen.textSize=29f
+        c.drawText(text,end-1,end,54f,20f-(pen.ascent()+pen.descent())*.5f,pen)
+        pen.style=Paint.Style.STROKE
+        pen.strokeWidth=2.2f
+        c.translate(0f,2.5f) // Centre the bulb, including the rays and base, beside the numeral.
+        c.drawCircle(23f,17f,7f,pen)
+        c.drawLine(20f,27f,26f,27f,pen)
+        c.drawLine(22f,30f,24f,30f,pen)
+        for(i in 0..4){
+            c.drawLine(10f,17f,12f,17f,pen)
+            c.rotate(45f,23f,17f)
+        }
+        c.restore()
     }
 }

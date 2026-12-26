@@ -99,7 +99,7 @@ class Adapter(private val context:Context) : Closeable {
     }
 
     @Volatile var request=""
-    fun run(mode:String,id:String,baud:Int,update:(DoubleArray,List<String>?,String,Long)->Unit){
+    fun run(mode:String,id:String,baud:Int,update:(DoubleArray,List<String>?,String,Long,Long)->Unit){
         open(mode,id,baud)
         for(cmd in listOf("ATZ","ATE0","ATL0","ATS0","ATH0","ATSP0","0100"))ask(cmd)
         val data=DoubleArray(9){Double.NaN}
@@ -109,6 +109,7 @@ class Adapter(private val context:Context) : Closeable {
         var message=""
         var last=0L
         var speedStamp=0L
+        var rpmStamp=0L
         while(!closed){
             val action=request
             if(action.isNotEmpty()){
@@ -124,7 +125,8 @@ class Adapter(private val context:Context) : Closeable {
                 data[i]=Engine.decode(i,ask(Engine.commands[i])) ?:Double.NaN
                 val now=SystemClock.elapsedRealtime()
                 if(i==0)speedStamp=now
-                if(now-last>120 || i==0){ update(data.copyOf(),codes,message,speedStamp);last=now }
+                if(i==1)rpmStamp=now
+                if(now-last>120 || i==0){ update(data.copyOf(),codes,message,speedStamp,rpmStamp);last=now }
             }
         }
     }

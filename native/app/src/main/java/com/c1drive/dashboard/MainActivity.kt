@@ -72,6 +72,8 @@ class MainActivity:Activity(){
     private var visible=false
     private var lastData=0L
     private var speedStamp=0L
+    private var rpmStamp=0L
+    private var suggestion:Int?=null
     private val updates=mutableListOf<()->Unit>()
     private data class App(val name:String,val id:String)
     private var apps=listOf<App>()
@@ -274,7 +276,7 @@ class MainActivity:Activity(){
         speed.typeface=Typeface.create("sans-serif-light",0)
         speed.letterSpacing=-.055f
         txt(units[0],23,226,193,35,19,secondary,true,Gravity.CENTER)
-        val source=txt("",18,284,204,38,14,secondary,true,Gravity.CENTER)
+        val source=txt("",15,284,210,46,16,secondary,true,Gravity.CENTER)
         val meter=SpeedLine(this,highlight,day)
         place(meter,48,269,144,10)
         button(View(this).also{place(it,14,92,209,243)}){
@@ -297,7 +299,7 @@ class MainActivity:Activity(){
         var shown=""
         updates.add{
             speed.text=value(0)
-            source.text=speedSource()
+            showGuidance(source,speedLabel())
             meter.update(roadSpeed())
             val now=clock()
             if(now!=shown){
@@ -361,7 +363,7 @@ class MainActivity:Activity(){
             link.text=if(!enabled)"" else listOf(if(live)mode else "OBD",alert.ifEmpty{status}).filter{it.isNotBlank()}.joinToString("   ·   ")
             link.setTextColor(if(alert!="")warning else if(live)highlight else secondary)
             speed.text=value(0)
-            source.text=units[0]+"   ·   "+speedSource()
+            if(!live)showGuidance(source,units[0]+"  ·  "+speedLabel())
             val now=clock()
             if(now!=shown){
                 shown=now
@@ -394,14 +396,14 @@ class MainActivity:Activity(){
                 place(v,487+i*170,393,155,72)
             }
         }else{
-            val arc=Chart(this,highlight).apply{rpm=true}
+            val arc=Chart(this,highlight).apply{rpm=true;light=day}
             placeArc(arc,230,61,220,86)
+            val arrow=shiftArrow(230,110,56,25)
             for(i in 1..8){
                 val x=482+(i-1)%2*259
                 val y=134+(i-1)/2*86
                 panel(x,y,246,76,tile,12)
                 txt(names[i],x+16,y+5,213,26,14,secondary)
-                val hint=if(i==1)txt("",x+113,y+5,118,26,14,highlight,true,Gravity.RIGHT) else null
                 val v=txt("",x+16,y+29,218,40,22,ink,true)
                 button(View(this).also{place(it,x,y,246,76)}){guide(i)}
                 updates.add{
@@ -409,12 +411,10 @@ class MainActivity:Activity(){
                     if(i==1){
                         arc.values=listOf(if(data[1].isFinite())data[1] else 0.0)
                         arc.invalidate()
-                        hint?.text=""
-                        if(hasObdSpeed() && data[1].isFinite()){
-                            val gear=Engine.gear(data[0],data[1],get("scale","1").toDouble())
-                            tail="  ·  "+gear
-                            if(!on("noEco"))hint?.text=Engine.shiftHint(gear,data[1])
-                        }
+                        val gear=currentGear()
+                        if(gear!=null)tail="  ·  "+gear
+                        val hint=shiftLabel(gear,arrow,speed)
+                        showGuidance(source,units[0]+"  ·  "+hint.ifEmpty{speedLabel()},hint.isNotEmpty())
                     }
                     v.text=value(i)+" "+units[i]+tail
                     v.setTextColor(if(i==2 && data[i]>100)warning else ink)
@@ -422,6 +422,16 @@ class MainActivity:Activity(){
             }
         }
         dock()
+    }
+
+    private fun shiftArrow(centerX:Int,centerY:Int,offset:Int,size:Int):View{
+        val arrow=Glyph(this,"Shift",highlight)
+        val side=dp(size)
+        root.addView(arrow,FrameLayout.LayoutParams(side,side).apply{
+            leftMargin=(centerX*sx).roundToInt()+dp(offset)-side/2
+            topMargin=(centerY*sy).roundToInt()-side/2
+        })
+        return arrow
     }
 
     private fun placeArc(arc:Chart,centerX:Int,y:Int,width:Int,height:Int){
@@ -555,8 +565,9 @@ class MainActivity:Activity(){
             panel(211,250,1,61,0x55ffffff,0)
             val distance=txt("",221,243,156,48,23,white,true,Gravity.CENTER)
             txt("Trip  ›",221,289,156,29,15,pale,false,Gravity.CENTER)
+            val suggestionLabel=txt("",90,332,250,32,16,accent,true,Gravity.CENTER)
             button(View(this).also{place(it,44,231,342,99)}){go("Trip")}
-            music(44,344,342)
+            music(44,369,342)
             var shown=""
             updates.add{
                 val now=clock()
@@ -571,20 +582,24 @@ class MainActivity:Activity(){
                 }
                 speed.text=value(0)
                 source.text=if(roadSpeed().isFinite())speedSource()+"  ·  "+units[0] else speedSource()
+                showGuidance(suggestionLabel,speedLabel(suggestionOnly=true))
                 distance.text=distanceLabel()
             }
         }else{
             val arc=Chart(this,accent).apply{rpm=true}
             placeArc(arc,x+141,116,238,133)
+            val arrow=shiftArrow(x+141,205,78,30)
             val speed=txt("",x,157,282,96,78,white,false,Gravity.CENTER)
             val detail=txt("",x,256,282,41,20,pale,true,Gravity.CENTER)
             val rpm=txt("",x,298,282,40,18,accent,true,Gravity.CENTER)
             speed.setOnClickListener{guide(0)};rpm.setOnClickListener{guide(1)}
             updates.add{
-                val g=if(hasObdSpeed() && data[1].isFinite())Engine.gear(data[0],data[1],get("scale","1").toDouble()) else "—"
+                val gear=currentGear()
                 speed.text=value(0)
-                detail.text=speedSource()+"  "+units[0]+"   ·   "+g+if(on("noEco") || g=="—")"" else Engine.shift(g,data[1])
-                rpm.text=value(1)+" rpm"
+                val hint=shiftLabel(gear,arrow,speed)
+                val label=hint.ifEmpty{speedLabel()}
+                showGuidance(detail,units[0]+"  ·  "+label,hint.isNotEmpty())
+                rpm.text=value(1)+" rpm"+(gear?.let{"  ·  $it"} ?: "")
                 arc.values=listOf(if(data[1].isFinite())data[1] else 0.0);arc.invalidate()
             }
             panel(x,389,856,94)
@@ -715,6 +730,35 @@ class MainActivity:Activity(){
     private fun askGPS(){
         put("gpsAsked","true")
         requestPermissions(arrayOf("android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_FINE_LOCATION"),43)
+    }
+    private fun currentGear():String?{
+        val now=SystemClock.elapsedRealtime()
+        return Engine.obdGear(live,data[0],data[1],now-speedStamp,now-rpmStamp,get("scale","1").toDouble())
+    }
+    private fun showGuidance(view:TextView,text:String,shifting:Boolean=false){
+        if(view.text.toString()==text)return
+        val start=text.indexOf("Recommended gear")
+        view.setTextColor(if(shifting)highlight else secondary)
+        view.contentDescription=if(start<0)null else text
+        view.text=if(start<0)text else android.text.SpannableString(text).apply{
+            val height=min(dp(40),view.layoutParams.height-dp(2))
+            setSpan(GearTipSpan(height.toFloat()),start,length,33)
+        }
+    }
+    private fun speedLabel(suggestionOnly:Boolean=false):String{
+        val source=speedSource()
+        suggestion=if(source=="GPS" && !on("hideSuggestion"))
+            Engine.suggestedGear(roadSpeed(),get("scale","1").toDouble(),suggestion) else null
+        return suggestion?.let{"Recommended gear $it"} ?: if(suggestionOnly)"" else source
+    }
+    private fun shiftLabel(gear:String?,arrow:View,speed:TextView):String{
+        val hint=if(gear!=null && Engine.hintsEnabled(gear,on("noEco")))Engine.shiftHint(gear,data[1]) else ""
+        // Keep a gap beside the actual digits without moving the speed readout.
+        val inset=when(speed.text.length){1->.50f;2->.23f;else->0f}
+        arrow.translationX=-speed.textSize*inset
+        arrow.visibility=if(hint.isEmpty())View.INVISIBLE else View.VISIBLE
+        arrow.rotation=if(hint.startsWith("↓"))180f else 0f
+        return hint.drop(2)
     }
     private fun hasObdSpeed()=live && data[0].isFinite() && SystemClock.elapsedRealtime()-speedStamp<=3000
     private fun roadSpeed():Double{
@@ -973,18 +1017,34 @@ class MainActivity:Activity(){
         row("OBD2 diagnostics",listOf("Off","On"),if(enabled)1 else 0){setDiagnostics(it==1)}
         if(enabled){
             row("OBD connection",listOf(mode,"Choose source")){sources()}
+            val hints=Switch(this).apply{
+                setTextSize(TypedValue.COMPLEX_UNIT_PX,17*scale)
+                setTextColor(white)
+                setPadding(dp(18),0,dp(16),0)
+                background=box(0x12ffffff,17)
+                setOnCheckedChangeListener { _,checked ->
+                    if(isEnabled && checked==on("noEco"))put("noEco",(!checked).toString())
+                }
+            }
+            stack.addView(hints,LinearLayout.LayoutParams(-1,dp(65)).apply{bottomMargin=dp(7)})
+            updates.add{
+                val gear=currentGear()
+                hints.isEnabled=gear!=null
+                hints.isChecked=Engine.hintsEnabled(gear,on("noEco"))
+                hints.text=if(gear==null)"Shift arrows  ·  Waiting for OBD speed and RPM" else "Shift arrows"
+            }
             if(mode=="Simulator")run{
                 row("Overheat simulation",listOf("Off","On"),if(hot)1 else 0){hot=it==1;codes=if(hot)listOf("P0217") else emptyList();render()}
             }
             toggle("Auto-connect","auto")
             val rates=listOf("9600","38400","57600","115200")
             row("USB baud",rates,rates.indexOf(get("baud","38400"))){put("baud",rates[it]);render()}
-            toggle("Shift hints","noEco",listOf("On","Off"))
             val ratio=get("scale","1").toDouble()
             row("Gear calibration",listOf("− 1%","Reset · ${(ratio*100).roundToInt()}%","+ 1%")){
                 put("scale",(if(it==1)1.0 else (ratio+(it-1)*.01).coerceIn(.75,1.25)).toString());render()
             }
         }
+        toggle("GPS suggested gear","hideSuggestion",listOf("On","Off"))
         toggle("CarPlay / Auto button","showPrimary")
         if(on("showPrimary")){
             row("Shortcut position",listOf("Left","Right"),if(on("right"))1 else 0){put("right",(it==1).toString());render()}
@@ -1023,7 +1083,7 @@ class MainActivity:Activity(){
         }
         row("Dock apps",(1..3).map{shortcut(it)?.name?:if(it==3)"Maps" else "Slot $it"}){pick(it+1)}
         row("Default launcher",listOf("Android Home settings")){open(Intent(Settings.ACTION_HOME_SETTINGS))}
-        row("C1 Drive   2.2.7",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
+        row("C1 Drive   2.2.8",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
     }
     private fun info(title:String,message:String){
         AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show()
@@ -1172,12 +1232,12 @@ class MainActivity:Activity(){
         workers.execute{
             previous?.close()
             if(next!=null && enabled && adapter===next)try{
-                next.run(source,id,get("baud","38400").toInt()){sample,trouble,note,sampledAt->
+                next.run(source,id,get("baud","38400").toInt()){sample,trouble,note,sampledAt,rpmAt->
                     runOnUiThread{
                         if(enabled && adapter===next){
                             if(status=="Connecting"){put("mode",source);put("address",id)}
                             status=note.ifBlank{if(sample.all{it.isNaN()})"No ECU data" else "Live"}
-                            codes=trouble;publish(sample,sampledAt)
+                            codes=trouble;publish(sample,sampledAt,rpmAt)
                         }
                     }
                 }
@@ -1192,7 +1252,8 @@ class MainActivity:Activity(){
             }finally{next.close()}
         }
     }
-    private fun publish(sample:DoubleArray,sampledAt:Long=SystemClock.elapsedRealtime()){
+    private fun publish(sample:DoubleArray,sampledAt:Long=SystemClock.elapsedRealtime(),rpmAt:Long=sampledAt){
+        rpmStamp=rpmAt
         speedStamp=sampledAt
         data=sample
         lastData=SystemClock.elapsedRealtime()
@@ -1221,7 +1282,7 @@ class MainActivity:Activity(){
                 data.fill(Double.NaN)
                 updates.forEach{it()}
             }
-            if(live && mode!="Simulator" && !hasObdSpeed())updates.forEach{it()}
+            if(live && mode!="Simulator" && (!hasObdSpeed() || SystemClock.elapsedRealtime()-rpmStamp>3000))updates.forEach{it()}
             if(gpsRegistered && !on("noGPS") && !live && !roadSpeed().isFinite())trip.expire(SystemClock.elapsedRealtime())
             val pause=when{
                 mode=="Simulator" -> 200L
