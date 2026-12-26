@@ -306,7 +306,6 @@ class MainActivity:Activity(){
         }
         place(View(this).apply{setBackgroundColor(if(day)0xeef9fafc.toInt() else 0xef14171c.toInt())},0,418,1024,87)
         place(View(this).apply{setBackgroundColor(divider)},0,418,1024,1)
-        place(Glyph(this,"Media",highlight),37,442,30,30)
         music(57,420,425,true,integrated=true)
         place(View(this).apply{setBackgroundColor(divider)},493,440,1,34)
         for((i,name) in listOf("Phone","Radio","Camera").withIndex()){
@@ -390,7 +389,7 @@ class MainActivity:Activity(){
             }
         }else{
             val arc=Chart(this,highlight).apply{rpm=true}
-            place(arc,89,61,282,86)
+            placeArc(arc,230,61,220,86)
             for(i in 1..8){
                 val x=482+(i-1)%2*259
                 val y=134+(i-1)/2*86
@@ -419,35 +418,47 @@ class MainActivity:Activity(){
         dock()
     }
 
+    private fun placeArc(arc:Chart,centerX:Int,y:Int,width:Int,height:Int){
+        // Use the same uniform scale as the digits on ultrawide head units.
+        val half=(width*.5f*scale/sx).roundToInt()
+        place(arc,centerX-half,y,half*2,height)
+    }
+
     private fun dock(){
-        val y=if(split)512 else 503
-        val h=if(split)70 else 78
-        val dockTop=if(split)502 else 493
+        // Keep the divider, touch targets and labels fixed across page changes.
+        val dockTop=502
+        val y=dockTop+10
+        val h=70
         place(View(this).apply{setBackgroundColor(if(day)white else 0xff0c0e11.toInt())},0,dockTop,1024,600-dockTop)
         place(View(this).apply{setBackgroundColor(if(day)0x18000000 else 0x18ffffff)},0,dockTop,1024,1)
         val right=on("right")
-        val key=LinearLayout(this).apply{gravity=Gravity.CENTER}
-        val style=primaryStyle
-        val title=style.title(shortcut(0)?.name)
-        val icon=when(style){
-            PrimaryStyle.CARPLAY -> Glyph(this,"CarPlay",night)
-            PrimaryStyle.ANDROID_AUTO -> ImageView(this).apply{setImageResource(R.drawable.android_auto)}
-            PrimaryStyle.APP -> appIcon(0,"Apps",night)
-            PrimaryStyle.TEXT -> null
+        val showPrimary=on("showPrimary")
+        if(showPrimary){
+            val key=LinearLayout(this).apply{gravity=Gravity.CENTER}
+            val style=primaryStyle
+            val title=style.title(shortcut(0)?.name)
+            val icon=when(style){
+                PrimaryStyle.CARPLAY -> Glyph(this,"CarPlay",night)
+                PrimaryStyle.ANDROID_AUTO -> ImageView(this).apply{setImageResource(R.drawable.android_auto)}
+                PrimaryStyle.APP -> appIcon(0,"Apps",night)
+                PrimaryStyle.TEXT -> null
+            }
+            if(icon!=null)key.addView(icon,dp(38),dp(38))
+            val caption=label(title,if(style==PrimaryStyle.ANDROID_AUTO)18 else 20,night,true)
+            caption.maxWidth=dp(if(icon==null)182 else 142)
+            if(icon!=null)caption.setPadding(dp(9),0,0,0)
+            key.addView(caption)
+            button(key,accent,22){launch(0)}
+            key.background=RippleDrawable(android.content.res.ColorStateList.valueOf(0x66ffffff),
+                GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(tint(accent,white,.49f),accent)).apply{cornerRadius=22*scale},box(white,22))
+            key.setOnLongClickListener{pick(0);true}
+            place(key,if(right)800 else 22,y,202,h)
         }
-        if(icon!=null)key.addView(icon,dp(38),dp(38))
-        val caption=label(title,if(style==PrimaryStyle.ANDROID_AUTO)18 else 20,night,true)
-        caption.maxWidth=dp(if(icon==null)182 else 142)
-        if(icon!=null)caption.setPadding(dp(9),0,0,0)
-        key.addView(caption)
-        button(key,accent,22){launch(0)}
-        key.background=RippleDrawable(android.content.res.ColorStateList.valueOf(0x66ffffff),
-            GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(tint(accent,white,.49f),accent)).apply{cornerRadius=22*scale},box(white,22))
-        key.setOnLongClickListener{pick(0);true}
-        place(key,if(right)800 else 22,y,202,h)
-        val origin=if(right)22 else 232
+        val origin=if(showPrimary && !right)232 else 22
         val buttons=diagnostics.dock
-        val step=770/buttons.size
+        val available=if(showPrimary)770 else 980
+        val step=available/buttons.size
+        val inset=origin+(available%buttons.size)/2
         buttons.forEachIndexed{i,name->
             val slot=i-buttons.indexOf("Clock")+1
             val isShortcut=slot in 1..3
@@ -478,8 +489,8 @@ class MainActivity:Activity(){
                 }
             }
             if(isShortcut)row.setOnLongClickListener{pick(slot);true}
-            place(row,origin+i*step,y,step-2,h)
-            if(selected)place(View(this).apply{background=box(highlight,2)},origin+i*step+step/2-14,dockTop,28,3)
+            place(row,inset+i*step,y,step-2,h)
+            if(selected)place(View(this).apply{background=box(highlight,2)},inset+i*step+step/2-14,dockTop,28,3)
         }
     }
     private fun render(){
@@ -558,7 +569,7 @@ class MainActivity:Activity(){
             }
         }else{
             val arc=Chart(this,accent).apply{rpm=true}
-            place(arc,x,116,282,133)
+            placeArc(arc,x+141,116,238,133)
             val speed=txt("",x,157,282,96,78,white,false,Gravity.CENTER)
             val detail=txt("",x,256,282,41,20,pale,true,Gravity.CENTER)
             val rpm=txt("",x,298,282,40,18,accent,true,Gravity.CENTER)
@@ -779,6 +790,19 @@ class MainActivity:Activity(){
         panel(x,y,w,124,0xb5101c29.toInt(),24)
         }
         val track=if(compact)txt("",x+22,y+6,w-219,62,18,ink,true) else txt("",x+18,y+7,w-36,43,17,white,true)
+        val fallback=if(integrated)Glyph(this,"Media",highlight).also{place(it,37,442,30,30)} else null
+        val cover=ImageView(this).apply{
+            scaleType=ImageView.ScaleType.CENTER_CROP
+            background=box(0xff17191d.toInt(),8)
+            clipToOutline=true
+            setOnClickListener{utility(0)}
+            setOnLongClickListener{pick(4);true}
+        }
+        val size=dp(if(compact)48 else 40)
+        root.addView(cover,FrameLayout.LayoutParams(size,size).apply{
+            leftMargin=if(integrated)(52*sx).roundToInt()-size/2 else ((x+12)*sx).roundToInt()
+            topMargin=((y+if(compact)37f else 28.5f)*sy).roundToInt()-size/2
+        })
         button(track){utility(0)}
         track.setOnLongClickListener{pick(4);true}
         val keys=listOf(KeyEvent.KEYCODE_MEDIA_PREVIOUS,KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,KeyEvent.KEYCODE_MEDIA_NEXT)
@@ -791,6 +815,11 @@ class MainActivity:Activity(){
         }
         var state:Boolean?=null
         refreshMusic={
+            val art=player.art
+            cover.setImageBitmap(art)
+            cover.visibility=if(art==null)View.GONE else View.VISIBLE
+            fallback?.visibility=if(art==null)View.VISIBLE else View.GONE
+            track.setPadding(if(art==null)0 else if(integrated)dp(8) else size+dp(6),0,0,0)
             track.text=listOfNotNull(player.title,player.artist).joinToString("   ·   ")
             if(state!=player.playing){
                 state=player.playing
@@ -863,7 +892,7 @@ class MainActivity:Activity(){
                     3->{put("dim",(!on("dim")).toString());brightness();render()}
                     4->sources()
                     else->AlertDialog.Builder(this).setTitle("Show track information?")
-                        .setMessage("Android requires notification access for media sessions. This optional permission is broad. C1 Drive uses session metadata only. Playback keys work without it.")
+                        .setMessage("Android requires notification access for media sessions. This optional permission is broad. C1 Drive uses only media session information, including album art when shared by your Bluetooth player. Playback keys work without it.")
                         .setNegativeButton("Cancel",null).setPositiveButton("Open settings"){_,_->open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}.show()
                 }
             }
@@ -950,15 +979,18 @@ class MainActivity:Activity(){
                 put("scale",(if(it==1)1.0 else (ratio+(it-1)*.01).coerceIn(.75,1.25)).toString());render()
             }
         }
-        row("Shortcut position",listOf("Left","Right"),if(on("right"))1 else 0){put("right",(it==1).toString());render()}
-        toggle("Time format","hours12",listOf("24-hour","12-hour · AM/PM"))
-        val styles=PrimaryStyle.values()
-        row("Button style",styles.map{it.label},primaryStyle.ordinal){
-            put("primaryStyle",styles[it].name)
-            render()
+        toggle("CarPlay / Auto button","showPrimary")
+        if(on("showPrimary")){
+            row("Shortcut position",listOf("Left","Right"),if(on("right"))1 else 0){put("right",(it==1).toString());render()}
+            val styles=PrimaryStyle.values()
+            row("Button style",styles.map{it.label},primaryStyle.ordinal){
+                put("primaryStyle",styles[it].name)
+                render()
+            }
+            val selected=shortcut(0)?.name ?: if(get("app0").isBlank())"Auto · no receiver" else "App unavailable"
+            row("Primary app",listOf(selected,"Choose app")){pick(0)}
         }
-        val selected=shortcut(0)?.name ?: if(get("app0").isBlank())"Auto · no receiver" else "App unavailable"
-        row("Primary app",listOf(selected,"Choose app")){pick(0)}
+        toggle("Time format","hours12",listOf("24-hour","12-hour · AM/PM"))
         row(if(enabled)"GPS fallback" else "GPS speed",listOf("Off","Automatic"),if(on("noGPS"))0 else 1){
             put("noGPS",(it==0).toString())
             handler.removeCallbacks(tick);handler.post(tick)
@@ -985,7 +1017,7 @@ class MainActivity:Activity(){
         }
         row("Dock apps",(1..3).map{shortcut(it)?.name?:"Slot $it"}){pick(it+1)}
         row("Default launcher",listOf("Android Home settings")){open(Intent(Settings.ACTION_HOME_SETTINGS))}
-        row("C1 Drive   2.2.5",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
+        row("C1 Drive   2.2.6",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
     }
     private fun info(title:String,message:String){
         AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show()
