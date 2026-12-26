@@ -1,6 +1,10 @@
 # C1 Drive 2.1.2
 
-A native Kotlin home screen and OBD2 dashboard for Android 6+ head units. The launcher works offline with no adapter, account or Bluetooth connection. The app requests no internet permission.
+I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive**. It started with my own Citroën C1 and a simple goal of making an aftermarket Android screen feel like it came with the car.
+
+**Non-commercial use only.** You can use the app in your own car and modify it for non-commercial purposes. Dealership demos, paid installations and bundling the app with cars for sale require [written permission](mailto:kalle.t.sipila@outlook.com). See the [license](LICENSE) and [third-party credits](ATTRIBUTION.md).
+
+C1 Drive is a native Kotlin home screen and OBD2 dashboard for Android 6+ head units. The launcher works offline with no adapter, account or Bluetooth connection. The app requests no internet permission.
 
 [**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.1.2/C1-Drive-2.1.2.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.1.2)
 

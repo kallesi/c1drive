@@ -1,5 +1,7 @@
 # Dealership pilot checklist
 
+Dealership demonstrations and commercial installations require [prior written permission](mailto:kalle.t.sipila@outlook.com) under the [C1Drive license](../LICENSE).
+
 This build is a test release for evaluation while parked. Record the head-unit model, Android version, firmware, RAM, screen size, receiver app and adapter for each test. Keep the original Home app available until recovery has been tested.
 
 ## Prepare a demo unit
