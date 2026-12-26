@@ -2,32 +2,14 @@ package com.c1drive.dashboard
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
-import java.io.DataInputStream
-import android.content.res.AssetManager
 import android.view.View
 import android.graphics.RadialGradient
 import android.graphics.Shader
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.util.concurrent.Executors
 import kotlin.math.*
 
-
-internal const val HOME_YAW=.81f
-internal const val HOME_PITCH=.335f
-
-data class Pose(val yaw: Float, val pitch: Float, val model: String, val doors: String, val paint: Int)
-
-internal fun Pose.projection(w:Int,h:Int):Float {
-    val span=abs(sin(yaw))*1.94f+abs(cos(yaw))*.95f
-    // The roof is shorter than the wheelbase. Fit both it and the lower body.
-    val body=1.43f*cos(pitch)+2f*span*sin(pitch)
-    val roof=1.99f*cos(pitch)+1.4f*sin(pitch)
-    return min(w/3.95f,h/(max(body,roof)+.07f))
-}
 
 // Only the latest drag position is queued. No rendering loop while idle.
 class CarView(context: android.content.Context, private val showroom:Boolean=false) : View(context) {
@@ -43,6 +25,9 @@ class CarView(context: android.content.Context, private val showroom:Boolean=fal
     private var busy = false
     private var dragging = false
     private val filter = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val studioFilter = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+        colorFilter=android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply{setSaturation(.71f)})
+    }
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
 
     fun request(next: Pose, moving:Boolean=false) {
@@ -134,6 +119,9 @@ class CarView(context: android.content.Context, private val showroom:Boolean=fal
         return image
     }
 
+    private fun Rasterizer.bitmap(state:Pose,w:Int,h:Int,studio:Boolean):Bitmap =
+        Bitmap.createBitmap(draw(state,w,h,studio),w,h,Bitmap.Config.ARGB_8888)
+
     private fun render() {
         val state = pose ?: return
         val w = width
@@ -146,22 +134,22 @@ class CarView(context: android.content.Context, private val showroom:Boolean=fal
             val parked=!showroom && state.yaw==.535f && state.pitch==.165f
             val studioView=showroom && state.yaw==HOME_YAW && state.pitch==HOME_PITCH
             val image=if(studioView)layer(state,false,w) else if(parked)studio(state,w,h) else {
-                val engine = renderer ?: Rasterizer(context.assets).also { renderer = it }
+                val engine = renderer ?: Rasterizer{context.assets.open(it)}.also { renderer = it }
                 if(showroom && key.dragging){
                     // Spend less time on intermediate frames. On release the
                     // same camera is rendered again with 2x supersampling.
                     val k=min(1f,480f/max(w,h))
-                    engine.draw(state,max(1,(w*k).roundToInt()),max(1,(h*k).roundToInt()),true)
-                }else if(showroom){
+                    engine.bitmap(state,max(1,(w*k).roundToInt()),max(1,(h*k).roundToInt()),true)
+                }else if(showroom || state.driving){
                     val k=min(1f,544f/max(w,h))
                     val rw=max(1,(w*k).roundToInt())
                     val rh=max(1,(h*k).roundToInt())
-                    val large=engine.draw(state,2*rw,2*rh,true)
+                    val large=engine.bitmap(state,2*rw,2*rh,true)
                     // Exact 2:1 box filter even on head units that disable GPU filtering.
                     Bitmap.createScaledBitmap(large,rw,rh,true).also{large.recycle()}
                 }else{
                     val scale=min(1.5f,768f/max(w,h))
-                    engine.draw(state,max(1,(w*scale).toInt()),max(1,(h*scale).toInt()),false)
+                    engine.bitmap(state,max(1,(w*scale).toInt()),max(1,(h*scale).toInt()),false)
                 }
             }
             val next=Frame(key,image,if(studioView)layer(state,true,w) else null)
@@ -186,7 +174,7 @@ class CarView(context: android.content.Context, private val showroom:Boolean=fal
         val dx=((width-bitmap.width*factor)/2).roundToInt()
         val drawHeight=bitmap.height*factor
         val dy=((bodyHeight-drawHeight)/2).roundToInt()
-        if(showroom){
+        if(showroom || pose.driving){
             // Project the shadow onto the same ground plane as the wheel mesh.
             val mirror=shown.floor
             val k=if(mirror==null)pose.projection(width,height) else min(width/4.16f,height/3.02f)
@@ -196,7 +184,7 @@ class CarView(context: android.content.Context, private val showroom:Boolean=fal
                 canvas.save()
                 canvas.translate(width*.5f,2*ground-center)
                 canvas.scale(k/150f,-k/150f)
-                canvas.drawBitmap(mirror,-mirror.width*.5f,-mirror.height*.5f,filter)
+                canvas.drawBitmap(mirror,-mirror.width*.5f,-mirror.height*.5f,studioFilter)
                 canvas.restore()
             }
             canvas.save()
@@ -224,7 +212,7 @@ class CarView(context: android.content.Context, private val showroom:Boolean=fal
                 canvas.translate(width*.5f,center)
                 val unit=k*4.16f/bitmap.width
                 canvas.scale(unit,unit)
-                canvas.drawBitmap(bitmap,-bitmap.width*.5f,-bitmap.height*.5f,filter)
+                canvas.drawBitmap(bitmap,-bitmap.width*.5f,-bitmap.height*.5f,studioFilter)
                 return
             }
         }else if (pose.pitch < .45f) {
@@ -254,143 +242,6 @@ class CarView(context: android.content.Context, private val showroom:Boolean=fal
                 canvas.restore()
             }else pool(width*.5f,bodyHeight*.5f+size*.17f,size*.49f,.2f)
         }
-        canvas.drawBitmap(bitmap, null, Rect(dx,dy,width-dx,dy+drawHeight.roundToInt()), filter)
-    }
-}
-
-private class Mesh(assets:AssetManager,key:String) {
-    val vertices:ByteBuffer
-    val faces:ShortArray
-    init {
-        DataInputStream(assets.open("$key.mesh")).use { stream ->
-            val vertexBytes=stream.readInt()
-            val faceBytes=stream.readInt()
-            fun block(count:Int)=ByteBuffer.wrap(ByteArray(count).also{stream.readFully(it)})
-                .order(ByteOrder.LITTLE_ENDIAN)
-            vertices=block(vertexBytes)
-            faces=ShortArray(faceBytes/2)
-            block(faceBytes).asShortBuffer().get(faces)
-        }
-    }
-}
-
-// Orthographic projection, per-vertex lighting and a software depth buffer.
-private class Rasterizer(private val assets:AssetManager) {
-    private val parts = mutableMapOf<String,Mesh>()
-    private val palette = intArrayOf(0x191c21,0xc0c9d6,0,0xeb2632,0x15181c,0x12161a,
-        0xe2f3ff,0xd02231,0xc5d5e0,0x536375,0x080f1c,0x172b40,0x20344a)
-    private val x = FloatArray(65536)
-    private val y = FloatArray(65536)
-    private val z = FloatArray(65536)
-    private val colors = IntArray(65536)
-    private var pixels = IntArray(0)
-    private var depth = FloatArray(0)
-
-    fun draw(pose: Pose, w: Int, h: Int, showroom:Boolean): Bitmap {
-        if (pixels.size != w*h) {
-            pixels = IntArray(w*h)
-            depth = FloatArray(w*h)
-        }
-        pixels.fill(0)
-        depth.fill(Float.NEGATIVE_INFINITY)
-        val a = sin(pose.yaw)
-        val b = cos(pose.yaw)
-        val c = sin(pose.pitch)
-        val d = cos(pose.pitch)
-        val scale = if(showroom)pose.projection(w,h) else min(w/4.15f,h/(2.35f + c*(1.9f*abs(a)+.32f)))
-        palette[2] = tint(pose.paint,0xff798392.toInt(),.19f)
-        fun part(key: String, tx: Float = 0f, side: Int = 0) {
-            val mesh = parts.getOrPut(key){Mesh(assets,key)}
-            val v = mesh.vertices
-            v.rewind()
-            val k = if (side == 0) 1f else 1.065f
-            for (i in 0 until v.capacity()/10) {
-                val px = v.short*.0001f*k + tx
-                val py = v.short*.0001f*k + (if (side == 0) 0f else .293f)
-                // The source wheel has the alloy face on its negative Z side.
-                val axis=if(side==0)1 else -side
-                val pz = v.short*.0001f*axis + .697f*side
-                val distance = a*px + b*pz
-                x[i] = w*.5f + scale*(b*px-a*pz)
-                y[i] = h*.5f - scale*(d*(py-.69f)-c*distance)
-                z[i] = c*(py-.69f) + d*distance
-                val nx = v.get()/126f
-                val ny = v.get()/126f
-                val nz = v.get()/126f*axis
-                val id = v.get().toInt()
-                val base = palette[id]
-                val normal = if ((nx*a+nz*b)*d+ny*c<0) -1f else 1f
-                val up=ny*normal
-                val facing=(nx*a+nz*b)*normal
-                val keyLight=max(0f,normal*(.45f*nx+.82f*ny+.35f*nz))
-                // Broad diffuse lobes, dark glass and satin bodywork.
-                val lift=((py-.28f)/.72f).coerceIn(0f,1f)
-                val gain=when(id){
-                    2 -> (.56f+.28f*keyLight+.12f*up)*(.61f+.39f*lift)
-                    10,11,12 -> .37f+.26f*up
-                    1 -> .48f+.48f*keyLight
-                    else -> .76f+.35f*keyLight
-                }
-                val edge=(1f-abs(up*c+facing*d)).coerceIn(0f,1f)
-                val shine=when(id){
-                    2 -> (5f+22f*keyLight+29f*edge*edge)*lift
-                    10,11,12 -> 4f+8f*keyLight+21f*((py-.88f)/.51f).coerceIn(0f,1f)+7f*edge
-                    0,4,5 -> 4f*keyLight
-                    else -> 11f*keyLight
-                }
-                fun channel(value:Int)=min(255,(value*gain+shine).toInt())
-                colors[i]=Color.rgb(channel(Color.red(base)),channel(Color.green(base)),channel(Color.blue(base)))
-            }
-            val f = mesh.faces
-            for (j in f.indices step 3) {
-                triangle(f[j].toInt() and 65535, f[j+1].toInt() and 65535, f[j+2].toInt() and 65535,w,h)
-            }
-        }
-        part("base")
-        part(pose.model)
-        part(if (pose.doors == "5") "five" else "three")
-        for (side in intArrayOf(-1,1)) {
-            part("wheel",-1.317f,side)
-            part("wheel",1.104f,side)
-        }
-        return Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888)
-    }
-
-    private fun triangle(i: Int,j: Int,k: Int,w: Int,h: Int) {
-        val ax=x[i]; val ay=y[i]
-        val bx=x[j]-ax; val by=y[j]-ay
-        val cx=x[k]-ax; val cy=y[k]-ay
-        val det=bx*cy-cx*by
-        if (abs(det)<.001f) return
-        val left=max(0,ceil(minOf(ax,x[j],x[k])).toInt())
-        val right=min(w-1,maxOf(ax,x[j],x[k]).toInt())
-        val top=max(0,ceil(minOf(ay,y[j],y[k])).toInt())
-        val bottom=min(h-1,maxOf(ay,y[j],y[k]).toInt())
-        if (left>right || top>bottom) return
-        val inv=1f/det
-        for (row in top..bottom) for (col in left..right) {
-            val u=((col-ax)*cy-(row-ay)*cx)*inv
-            val v=((row-ay)*bx-(col-ax)*by)*inv
-            if (u<0 || v<0 || u+v>1) continue
-            val p=row*w+col
-            val distance=z[i]+u*(z[j]-z[i])+v*(z[k]-z[i])
-            if (distance<=depth[p]) continue
-            depth[p]=distance
-            // Gouraud shading keeps highlights continuous across panel triangles.
-            val ci = colors[i]
-            val cj = colors[j]
-            val ck = colors[k]
-            if (ci == cj && ci == ck) {
-                pixels[p] = ci
-            } else {
-                val t = 1f-u-v
-                fun channel(shift: Int): Int {
-                    val value = t*((ci ushr shift) and 255) +
-                        u*((cj ushr shift) and 255) + v*((ck ushr shift) and 255)
-                    return (value+.5f).toInt() shl shift
-                }
-                pixels[p] = -0x1000000 or channel(16) or channel(8) or channel(0)
-            }
-        }
+        canvas.drawBitmap(bitmap, null, Rect(dx,dy,width-dx,dy+drawHeight.roundToInt()), if(pose.yaw==.535f && pose.pitch==.165f)studioFilter else filter)
     }
 }

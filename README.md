@@ -1,4 +1,4 @@
-# C1 Drive 2.2.0
+# C1 Drive 2.2.1
 
 I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive**. It started with my own Citroën C1 and a simple goal of making an aftermarket Android screen feel like it came with the car.
 
@@ -6,7 +6,7 @@ I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive*
 
 C1 Drive is a native Kotlin home screen and OBD2 dashboard for Android 6+ head units. The launcher works offline with no adapter, account or Bluetooth connection. The app requests no internet permission.
 
-[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.2.0/C1-Drive-2.2.0.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.2.0)
+[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.2.1/C1-Drive-2.2.1.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.2.1)
 
 ![Citroën C1 offline home](docs/screenshots/native-home.png)
 
@@ -18,7 +18,7 @@ Turning on **Prefs → OBD2 diagnostics** restores the split dashboard in Dark a
 
 ## See it in motion
 
-The GIFs show emulator frames with simulated GPS and trip data. Playback is timed for preview and does not measure head unit frame rates.
+These 25 fps previews combine Android dashboard captures with the Kotlin renderer and simulated trip data. They show a steady 54 km/h drive and an orbit sweep. Actual head unit frame rates depend on the hardware.
 
 | Driving | Orbit |
 | --- | --- |
@@ -61,7 +61,9 @@ Allow **precise location while using the app** to use the head unit’s GPS rece
 
 Tap the speed card or **Controls → Trip** for trip distance, moving time, moving average and top speed. Only totals are saved. Trip recording pauses when C1 Drive leaves the foreground. The simulator never contributes to the trip.
 
-**Prefs → Road motion → 5 speeds** opens a preview and lets you adjust the four changeover speeds. Defaults are 15, 35, 60 and 90 km/h. The road stops below 1 km/h, when data expires, and in manual camera views. **Reset** returns to the moving-road view. The animations range from 10 to about 24 frames per second. Turn road motion off for a static display.
+**Prefs → Road motion → 5 speeds** opens a preview and lets you adjust the four changeover speeds. Defaults are 15, 35, 60 and 90 km/h. The road stops below 1 km/h, when data expires, and in manual camera views. Tap **3D** or **Reset** to return to the moving-road view. Turn road motion off for a static background.
+
+While driving, the launcher uses the orbit mesh with a muted finish. Both lane markers follow its camera projection. Trees move past the distant buildings. The sun uses the local clock and an approximate solar position when a GPS fix is available. Without a fix the illustration uses a 06:00–18:00 local daylight cycle. The night sky uses a decorative moon. No coordinates are written to storage or sent over the network.
 
 
 Screenshots use a 1024 × 600 Android emulator and injected GPS readings.
@@ -90,6 +92,10 @@ Diagnostics are off by default, including on upgrade from 2.1.1. Turn on **Prefs
 | --- | --- |
 | ![Adapter settings](docs/screenshots/diagnostics-enabled.png) | ![Simulated engine readings](docs/screenshots/simulator.png) |
 
+| RPM history | Simulated overheating |
+| --- | --- |
+| ![Engine speed graph](docs/screenshots/graphs.png) | ![P0217 code](docs/screenshots/faults.png) |
+
 Use **Controls → OBD** or **Prefs → OBD connection**. Simulator is explicitly labeled. Pair Classic adapters in Android Settings first. BLE scans nearby devices. USB requires host support and a compatible serial ELM327 adapter. Match the baud rate in Preferences. Adapter availability varies by head unit.
 
 Tap a reading for offline guidance referencing the 2010 C1 handbook. Gear and shift suggestions are estimates for the 1.0 manual. Battery shows adapter supply voltage, not a charge percentage. Live graphs retain up to 120 samples. Clearing codes resets readiness and freeze frames. Only clear with ignition on, engine off and vehicle stationary. Use the factory instruments and warning lamps.
@@ -107,6 +113,6 @@ cd native
 
 Output is `native/app/build/outputs/apk/release/app-release.apk`. Distribution builds use the existing development signing certificate for upgrade compatibility. A local build uses the local debug key unless you provide the original signing key. Keys are excluded from Git.
 
-The [native project](native/) runs without Node, Expo, Hermes or a game engine. It uses Android Views, Canvas and an on-demand CPU rasterizer with a single cached frame. The standard Dark and Light layouts use the [credited C1 model](ATTRIBUTION.md). The default view combines a 1248 × 768 render and a separate view from below the floor, both rendered offline in Blender. For 1024 × 600 units, the app prefilters the body to 624 × 384. Dragging uses the simplified mesh at up to 480 pixels across, followed by a supersampled render up to 1088 pixels across on release. The app caches the current image until the view changes. Wide and diagnostics retain the six AI-generated studio illustrations for their Reset view. Dragging switches those layouts to the interactive mesh. Wheels are static. Only the road and scenery animate. Offline guides and vehicle data ship with the APK. The old TypeScript and Expo project is retained for reference and mesh regeneration. See [1.1.1](https://github.com/kallesi/c1drive/tree/v1.1.1) for the previous Android implementation.
+The [native project](native/) runs without Node, Expo, Hermes or a game engine. It uses Android Views, Canvas and an on-demand CPU rasterizer with a single cached frame. The standard Dark and Light layouts use the [credited C1 model](ATTRIBUTION.md). The parked view combines a 1248 × 768 render and a separate view from below the floor, both rendered offline in Blender. For 1024 × 600 units, the app prefilters the body to 624 × 384. Dragging uses the simplified mesh at up to 480 pixels across, followed by a supersampled render up to 1088 pixels across on release. The app caches the current image until the view changes. Wide and diagnostics retain the six AI-generated studio illustrations for their parked Reset view. Dragging switches those layouts to the interactive mesh. Wheels are static. Only the road and scenery animate. Offline guides and vehicle data ship with the APK. The old TypeScript and Expo project is retained for reference and mesh regeneration. See [1.1.1](https://github.com/kallesi/c1drive/tree/v1.1.1) for the previous Android implementation.
 
 Independent project. See [model and trademark credits](ATTRIBUTION.md).

@@ -29,7 +29,7 @@ class MainActivity:Activity(){
     private fun put(k:String,v:String){prefs.edit().putString(k,v).apply()}
     private fun on(k:String)=get(k)=="true"
     private val paint get()=Color.parseColor(get("paint","#328AFF"))
-    private val tone get()=if(get("theme")=="")paint else Color.parseColor(get("theme"))
+    private val tone get()=satin(if(get("theme")=="")paint else Color.parseColor(get("theme")))
     private val accent get()=tint(tone,white,.48f)
     private val vehicle get()=get("vehicle","C1")
     private val doors get()=get("doors","5")
@@ -264,9 +264,6 @@ class MainActivity:Activity(){
 
     private fun showroom(){
         place(Showroom(this,tone,day),0,0,1024,600)
-        val road=Road(this,tone,motion,compact=true,light=day)
-        road.scaleX=-1f
-        place(road,211,65,568,296)
         val speed=txt("",10,90,220,140,116,ink,false,Gravity.CENTER)
         speed.typeface=Typeface.create("sans-serif-light",0)
         speed.letterSpacing=-.055f
@@ -298,7 +295,6 @@ class MainActivity:Activity(){
             speed.text=value(0)
             source.text=speedSource()
             meter.update(roadSpeed())
-            road.update(if(visible && !on("still") && preset=="Reset" && !on("lite"))roadSpeed() else 0.0)
             val now=clock()
             if(now!=shown){
                 shown=now
@@ -337,8 +333,6 @@ class MainActivity:Activity(){
             intArrayOf(surface,tint(surface,tone,if(day).105f else .24f),surface))
         backdrop.cornerRadius=18*scale
         place(View(this).apply{background=backdrop},12,56,436,354)
-        val road=Road(this,tone,motion,compact=true,light=day)
-        place(road,12,168,436,192)
         val speed=txt("",121,59,218,76,62,ink,false,Gravity.CENTER)
         speed.typeface=Typeface.create("sans-serif-light",0)
         val source=txt("",95,130,270,30,15,secondary,true,Gravity.CENTER)
@@ -362,7 +356,6 @@ class MainActivity:Activity(){
             link.setTextColor(if(alert!="")warning else if(live)highlight else secondary)
             speed.text=value(0)
             source.text=units[0]+"   ·   "+speedSource()
-            road.update(if(visible && !on("still") && preset=="Reset" && !on("lite"))roadSpeed() else 0.0)
             val now=clock()
             if(now!=shown){
                 shown=now
@@ -496,9 +489,6 @@ class MainActivity:Activity(){
         root.setBackgroundColor(night)
         if(page=="Drive"){
             place(Studio(this,tone),0,0,1024,600)
-            val road=Road(this,tone,motion)
-            place(road,0,0,1024,600)
-            updates.add{road.update(if(visible && !on("still") && preset=="Reset" && !on("lite"))roadSpeed() else 0.0)}
         }
         else root.background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(tint(tone,night,.78f),night))
         dock()
@@ -589,16 +579,42 @@ class MainActivity:Activity(){
     }
     private fun vehicleView(x:Int,compact:Boolean,hero:Boolean=false){
         val offset=if(live)307 else 326
+        val road=DriveRoad(this,motion,day)
+        if(!hero)road.scaleX=-1f
         val model=CarView(this,hero)
+        fun position(v:View){
+            when{
+                hero->place(v,227,49,545,318)
+                compact->place(v,47,158,366,195)
+                else->place(v,x+offset,if(live)85 else 94,if(live)560 else 589,if(live)242 else 320)
+            }
+        }
+        position(road)
+        fun driving()= !on("lite") && preset=="Reset" && roadSpeed()>=1.0
+        var inMotion=driving()
         fun pose(moving:Boolean=false){
             val home=hero && preset=="Reset"
-            model.request(Pose(if(home)HOME_YAW else yaw,if(home)HOME_PITCH else pitch,vehicle,doors,paint),moving)
+            inMotion=driving()
+            val camera=when{
+                inMotion -> drivePose(vehicle,doors,paint)
+                home -> Pose(HOME_YAW,HOME_PITCH,vehicle,doors,paint)
+                else -> Pose(yaw,pitch,vehicle,doors,paint)
+            }
+            model.request(camera,moving)
+        }
+        if(!on("lite"))updates.add{
+            if(driving()!=inMotion)pose()
+            road.update(if(visible && inMotion && !on("still"))roadSpeed() else 0.0,solarLat,solarLon)
         }
         val labels=mutableListOf<TextView>()
         var px=0f;var py=0f
         model.setOnTouchListener{_,event->
             if(event.actionMasked==MotionEvent.ACTION_MOVE && !on("lite")){
-                if(hero && preset=="Reset"){yaw=HOME_YAW;pitch=HOME_PITCH}
+                if(preset=="Reset"){
+                    if(inMotion){yaw=DRIVE_YAW;pitch=DRIVE_PITCH}
+                    else if(hero){yaw=HOME_YAW;pitch=HOME_PITCH}
+                    road.update(0.0,null,null)
+                }
                 if(preset!="")labels.forEach{it.setTextColor(ink);if(hero)it.background=null}
                 preset=""
                 yaw+=(event.x-px)*(if(hero)-.011f else .011f)/scale
@@ -611,7 +627,7 @@ class MainActivity:Activity(){
             }
             px=event.x;py=event.y;true
         }
-        if(hero)place(model,227,49,545,318) else if(compact)place(model,47,158,366,195) else place(model,x+offset,if(live)85 else 94,if(live)560 else 589,if(live)242 else 320)
+        position(model)
         if(on("lite"))model.request(Pose(0f,.035f,vehicle,doors,paint)) else pose()
         val buttons=listOf("Side","Top","Chase","Reset")
         val y=if(hero)359 else if(compact)354 else if(live)328 else 417
@@ -639,6 +655,8 @@ class MainActivity:Activity(){
     private var refreshMusic:(()->Unit)?=null
     private val trip by lazy{Trip(get("distance","0").toDouble(),get("moving","0").toLong(),get("peak","0").toDouble())}
     private var gpsSpeed=Double.NaN
+    private var solarLat:Double?=null
+    private var solarLon:Double?=null
     private var gpsTime=-1L
     private var gpsRegistered=false
     private val gpsManager by lazy {getSystemService(android.location.LocationManager::class.java)}
@@ -650,6 +668,7 @@ class MainActivity:Activity(){
             if(!visible || !gpsRegistered || stamp<=gpsTime || (gpsTime>=0 && stamp-gpsTime<400) || now-stamp !in 0..4000 ||
                 !fix.hasAccuracy() || fix.accuracy>35 || !fix.hasSpeed() || fix.speed !in 0f..70f ||
                 (Build.VERSION.SDK_INT>=26 && fix.hasSpeedAccuracy() && fix.speedAccuracyMetersPerSecond>3))return
+            solarLat=fix.latitude;solarLon=fix.longitude
             gpsTime=stamp
             gpsSpeed=if(fix.speed<.9f)0.0 else fix.speed.toDouble()
             if(!hasObdSpeed() && mode!="Simulator"){
@@ -676,7 +695,7 @@ class MainActivity:Activity(){
     }
     private fun gpsStop(){
         if(gpsRegistered)runCatching{gpsManager.removeUpdates(gps)}
-        gpsRegistered=false;gpsSpeed=Double.NaN;gpsTime=-1L
+        gpsRegistered=false;gpsSpeed=Double.NaN;gpsTime=-1L;solarLat=null;solarLon=null
     }
     private fun askGPS(){
         put("gpsAsked","true")
@@ -713,15 +732,15 @@ class MainActivity:Activity(){
             button(txt("+",controls+266,y,54,54,24,white,true,Gravity.CENTER),0x24ffffff){save(spec.adjust(i,5))}
         }
         button(txt("Restore defaults",controls,421,230,54,16,white,true,Gravity.CENTER),0x25ffffff){save(Motion())}
-        val road=Road(this,tone,spec)
+        val road=DriveRoad(this,spec,false)
         val stage=FrameLayout(this)
-        stage.addView(Studio(this,tone),-1,-1)
+        stage.addView(Showroom(this,tone,false),-1,-1)
         stage.addView(road,-1,-1)
-        val car=CarView(this)
-        stage.addView(car,FrameLayout.LayoutParams((302*sx).toInt(),(169*sy).toInt(),Gravity.CENTER))
+        val car=CarView(this,true)
+        stage.addView(car,-1,-1)
         place(stage,431,108,523,260)
-        car.request(Pose(.535f,.165f,vehicle,doors,paint))
-        road.update(spec.preview(previewLevel))
+        car.request(drivePose(vehicle,doors,paint))
+        road.update(spec.preview(previewLevel),solarLat,solarLon)
         txt("Preview only    ·    1 starts when moving",440,369,510,42,16,pale)
         for(i in 1..5){
             val active=i==previewLevel
