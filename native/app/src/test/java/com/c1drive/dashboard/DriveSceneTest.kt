@@ -25,6 +25,15 @@ class DriveSceneTest {
         assertTrue(skyAt(time(0),69.0,24.0).day)
         assertFalse(skyAt(time(12,11),69.0,24.0).day)
     }
+    @Test fun roadWaitsForMatchingFrameAfterChaseOrOrbit(){
+        val drive=drivePose("C1","5",0)
+        val chase=Pose(-1.571f,.32f,"C1","5",0)
+        for(pose in listOf(null,chase,drive.copy(driving=false),drive.copy(yaw=0f),drive.copy(pitch=1f))){
+            assertEquals(0.0,alignedRoadSpeed(pose,45.0),0.0)
+        }
+        assertEquals(45.0,alignedRoadSpeed(drive,45.0),0.0)
+        assertEquals(0.0,alignedRoadSpeed(drive,0.0),0.0)
+    }
     @Test fun roadAlignedToCamera(){
         for((w,h) in listOf(545 to 318,366 to 195,720 to 320,1280 to 480)){
             val scene=DriveScene(w,h,false)

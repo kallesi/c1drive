@@ -11,7 +11,18 @@ internal class DriveRoad(context:Context,private val motion:Motion,private val l
     private val pen=Paint(Paint.ANTI_ALIAS_FLAG)
     private lateinit var canvas:Canvas
     private var scene:DriveScene?=null
-    var wheels:RollingWheels?=null
+    private lateinit var wheels:RollingWheels
+    private var requestedSpeed=0.0
+    private var displayed:Pose?=null
+    fun bind(car:CarView):RollingWheels{
+        wheels=RollingWheels(context,car)
+        car.onFrameReady={
+            displayed=car.displayedPose
+            wheels.frameReady()
+            syncMotion()
+        }
+        return wheels
+    }
     private var metres=0.0
     private val redraw=Runnable{invalidate()}
     private var speed=0.0
@@ -22,14 +33,19 @@ internal class DriveRoad(context:Context,private val motion:Motion,private val l
     private var sun=Sun(.5f,1f,true)
     private val periods=longArrayOf(0,50,42,36,33,30)
     fun update(kmh:Double,latitude:Double?,longitude:Double?){
-        val next=periods[motion.band(kmh)]
-        speed=if(next==0L)0.0 else kmh
+        requestedSpeed=kmh
         val now=System.currentTimeMillis()/60000
-        if(next>0 && (now!=minute || located!=(latitude!=null))){
+        if(kmh>=1 && (now!=minute || located!=(latitude!=null))){
             minute=now
             located=latitude!=null
             sun=skyAt(java.util.Calendar.getInstance(),latitude,longitude)
         }
+        syncMotion()
+    }
+    private fun syncMotion(){
+        val kmh=alignedRoadSpeed(displayed,requestedSpeed)
+        val next=periods[motion.band(kmh)]
+        speed=if(next==0L)0.0 else kmh
         if(next!=delay){
             removeCallbacks(redraw)
             previous=SystemClock.uptimeMillis()
@@ -45,7 +61,7 @@ internal class DriveRoad(context:Context,private val motion:Motion,private val l
         previous=now
         canvas=c
         scene?.draw(this,metres,sun)
-        wheels?.update(metres)
+        wheels.update(metres)
         removeCallbacks(redraw)
         postOnAnimationDelayed(redraw,delay-16)
     }
@@ -82,7 +98,7 @@ internal class RollingWheels(context:Context,private val car:CarView):View(conte
     private val projection=Matrix()
     private lateinit var plane:WheelPlane
     private var angle=0f
-    init { car.onFrameReady={projectWheels();invalidate()} }
+    fun frameReady(){projectWheels();invalidate()}
     fun update(metres:Double){
         angle=WheelPlane.degrees(metres)
         invalidate()

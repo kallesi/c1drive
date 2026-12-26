@@ -3,6 +3,10 @@ package com.c1drive.dashboard
 import java.util.Calendar
 import kotlin.math.*
 
+// Road projection is valid only for the rendered driving pose, never a pending preset.
+internal fun alignedRoadSpeed(displayed:Pose?,requested:Double):Double =
+    if(displayed?.driving==true && displayed.yaw==DRIVE_YAW && displayed.pitch==DRIVE_PITCH)requested else 0.0
+
 internal data class Sun(val phase:Float,val height:Float,val day:Boolean)
 
 // Approximate solar time using the equation of time and solar declination.

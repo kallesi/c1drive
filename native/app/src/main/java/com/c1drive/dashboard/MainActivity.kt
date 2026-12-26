@@ -118,7 +118,7 @@ class MainActivity:Activity(){
                             if(j.has(k))put(k,j.getString(k))
                         if(!j.optBoolean("eco",true))put("noEco","true")
                         val old=j.optJSONArray("shortcuts")
-                        for(i in 0..4)old?.optString(i)?.takeIf{it.contains('/')}?.let{v->put("app$i",v)}
+                        for(i in 0..3)old?.optString(i)?.takeIf{it.contains('/')}?.let{v->put("app$i",v)}
                     }
                 }
             }
@@ -257,6 +257,7 @@ class MainActivity:Activity(){
         AlertDialog.Builder(this).setTitle(title).setItems(choices.toTypedArray()){_,n->action(n)}.setNegativeButton("Cancel",null).show()
     }
     private fun pick(i:Int){
+        require(i in 0..3)
         val choices=apps
         choose(if(i==0)"Primary app" else "Shortcut $i",listOf(if(i==0)"Detect receiver automatically" else "Restore default")+choices.map{it.name}){
             if(i==0)put("primaryStyle",primaryStyle.name)
@@ -288,7 +289,7 @@ class MainActivity:Activity(){
             val selected=road==(i==1)
             val fill=if(selected)highlight else if(day)0x13000000 else 0x19ffffff
             val v=txt(name,x+if(wide)i*175 else 0,if(wide)281 else 169+i*69,166,56,18,
-                if(selected && !day)night else ink,true,Gravity.CENTER)
+                if(!selected)ink else if(day)white else night,true,Gravity.CENTER)
             v.isSelected=selected
             button(v,fill,18){chooseScene(i==1)}
         }
@@ -320,16 +321,7 @@ class MainActivity:Activity(){
         if(manualScene)sceneClock() else showroomReadings(divider)
         place(View(this).apply{setBackgroundColor(if(day)0xeef9fafc.toInt() else 0xef14171c.toInt())},0,418,1024,87)
         place(View(this).apply{setBackgroundColor(divider)},0,418,1024,1)
-        music(57,420,425,true,integrated=true)
-        place(View(this).apply{setBackgroundColor(divider)},493,440,1,34)
-        for((i,name) in listOf("Phone","Radio","Camera").withIndex()){
-            val v=LinearLayout(this).apply{gravity=Gravity.CENTER}
-            v.addView(appIcon(i+6,name,highlight),dp(24),dp(24))
-            v.addView(label("  "+(apps.find{it.id==get("app${i+6}")}?.name?:name),16,ink,true).apply{maxWidth=dp(115)})
-            button(v,0,18){utility(i+2)}
-            v.setOnLongClickListener{pick(i+6);true}
-            place(v,496+i*172,420,166,74)
-        }
+        music(57,420,944,true,integrated=true)
         dock()
     }
 
@@ -425,23 +417,15 @@ class MainActivity:Activity(){
             button(txt("Trip computer   ›",493,232,245,52,18,ink,true)){go("Trip")}
             val stats=listOf("Distance","Moving time","Top speed").mapIndexed{i,name->
                 val x=493+i*166
-                txt(name,x,332,157,31,15,secondary)
-                txt("",x,282,159,49,26,ink,true)
+                txt(name,x,367,157,31,15,secondary)
+                txt("",x,309,159,55,30,ink,true)
             }
-            button(View(this).also{place(it,483,281,510,84)}){go("Trip")}
+            button(View(this).also{place(it,483,299,510,114)}){go("Trip")}
             updates.add{
                 val sec=trip.movingMs/1000
                 stats[0].text=distanceLabel()
                 stats[1].text="%02d:%02d:%02d".format(sec/3600,sec/60%60,sec%60)
                 stats[2].text=(trip.peak*(if(on("mph"))2.23694 else 3.6)).roundToInt().toString()+" "+units[0]
-            }
-            for((i,name) in listOf("Phone","Radio","Camera").withIndex()){
-                val v=LinearLayout(this).apply{gravity=Gravity.CENTER}
-                v.addView(appIcon(i+6,name,highlight),dp(24),dp(24))
-                v.addView(label("  "+(apps.find{it.id==get("app${i+6}")}?.name?:name),16,ink,true).apply{maxWidth=dp(105)})
-                button(v,tile,14){utility(i+2)}
-                v.setOnLongClickListener{pick(i+6);true}
-                place(v,487+i*170,393,155,72)
             }
         }else{
             val arc=Chart(this,highlight).apply{rpm=true;light=day}
@@ -712,7 +696,7 @@ class MainActivity:Activity(){
             px=event.x;py=event.y;true
         }
         position(model)
-        road.wheels=RollingWheels(this,model).also{position(it)}
+        position(road.bind(model))
         if(on("lite"))model.request(Pose(0f,.035f,vehicle,doors,paint)) else pose()
         val buttons=listOf("Side","Top","Chase","Reset")
         val y=if(hero)359 else if(compact)354 else if(live)328 else 417
@@ -915,7 +899,7 @@ class MainActivity:Activity(){
         stage.addView(road,-1,-1)
         val car=CarView(this)
         stage.addView(car,-1,-1)
-        road.wheels=RollingWheels(this,car).also{stage.addView(it,-1,-1)}
+        stage.addView(road.bind(car),-1,-1)
         place(stage,431,108,523,260)
         car.request(drivePose(vehicle,doors,paint))
         road.update(spec.preview(previewLevel),solarLat,solarLon)
@@ -956,28 +940,25 @@ class MainActivity:Activity(){
         if(compact) panel(x,y,w,74,surface,18) else
         panel(x,y,w,124,0xb5101c29.toInt(),24)
         }
-        val track=if(compact)txt("",x+22,y+6,w-219,62,18,ink,true) else txt("",x+18,y+7,w-36,43,17,white,true)
+        val keySpace=if(integrated)84 else 59
+        val track=if(compact)txt("",x+22,y+6,w-3*keySpace-42,62,18,ink,true) else txt("",x+18,y+7,w-36,43,17,white,true)
         val fallback=if(integrated)Glyph(this,"Media",highlight).also{place(it,37,442,30,30)} else null
         val cover=ImageView(this).apply{
             scaleType=ImageView.ScaleType.CENTER_CROP
             background=box(0xff17191d.toInt(),8)
             clipToOutline=true
-            setOnClickListener{utility(0)}
-            setOnLongClickListener{pick(4);true}
         }
         val size=dp(if(compact)48 else 40)
         root.addView(cover,FrameLayout.LayoutParams(size,size).apply{
             leftMargin=if(integrated)(52*sx).roundToInt()-size/2 else ((x+12)*sx).roundToInt()
             topMargin=((y+if(compact)37f else 28.5f)*sy).roundToInt()-size/2
         })
-        button(track){utility(0)}
-        track.setOnLongClickListener{pick(4);true}
         val keys=listOf(KeyEvent.KEYCODE_MEDIA_PREVIOUS,KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,KeyEvent.KEYCODE_MEDIA_NEXT)
         val icons=keys.mapIndexed{i,k->
             val holder=FrameLayout(this)
             holder.contentDescription=listOf("Previous","Play or pause","Next")[i]
             button(holder,if(integrated)0 else if(i==1)accent else if(compact)0 else 0x14ffffff,32){player.key(k)}
-            if(compact)place(holder,x+w-188+59*i,y+10,54,54) else place(holder,x+w*(2*i+1)/6-35,y+53,70,58)
+            if(compact)place(holder,x+w-keySpace*(3-i)-10,y+10,keySpace-5,54) else place(holder,x+w*(2*i+1)/6-35,y+53,70,58)
             holder
         }
         var state:Boolean?=null
@@ -999,23 +980,6 @@ class MainActivity:Activity(){
             }
         }
         refreshMusic?.invoke()
-    }
-    private val utilities=listOf("Music","Navigation","Phone","Radio","Camera","Equalizer")
-    private fun utility(i:Int){
-        val id=get("app${i+4}")
-        if(id.isNotEmpty()){
-            val app=apps.find{it.id==id}
-            if(app==null)pick(i+4) else startApp(app)
-            return
-        }
-        val intent=when(i){
-            0->Intent.makeMainSelectorActivity(Intent.ACTION_MAIN,Intent.CATEGORY_APP_MUSIC)
-            1->Intent(Intent.ACTION_VIEW,Uri.parse("geo:0,0"))
-            2->Intent(Intent.ACTION_DIAL)
-            5->Intent(android.media.audiofx.AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
-            else->null
-        }
-        if(intent==null || !open(intent))pick(i+4)
     }
     private fun brightness(){
         val attrs=window.attributes
@@ -1050,8 +1014,10 @@ class MainActivity:Activity(){
         val actions=listOf("Trip","Wi-Fi","Bluetooth",if(on("dim"))"Day" else "Night","OBD","Track info")
         val shown=actions.filter{(enabled || it!="OBD") && (!manualScene || it!="Trip")}
         shown.forEachIndexed{i,name->
-            val step=930/shown.size
-            button(txt(name,52+i*step,238,step-10,67,16,night,true,Gravity.CENTER),accent){
+            val columns=(shown.size+1)/2
+            val row=i/columns
+            val step=930/if(row==0)columns else shown.size-columns
+            button(txt(name,52+i%columns*step,246+row*88,step-10,76,17,night,true,Gravity.CENTER),accent){
                 when(actions.indexOf(name)){
                     0->go("Trip")
                     1->open(Intent(Settings.ACTION_WIFI_SETTINGS))
@@ -1064,14 +1030,7 @@ class MainActivity:Activity(){
                 }
             }
         }
-        utilities.forEachIndexed{i,name->
-            val chosen=apps.find{it.id==get("app${i+4}")}
-            val v=txt(name,52+i*155,325,145,86,17,white,true,Gravity.CENTER)
-            button(v,0x24ffffff){utility(i)}
-            v.setOnLongClickListener{pick(i+4);true}
-            v.contentDescription=chosen?.name?:name
-        }
-        txt("Hold a shortcut to assign an app. Brightness applies to C1 Drive.",52,424,920,49,16,pale)
+        txt("Brightness applies to C1 Drive.",52,424,920,49,16,pale)
     }
 
     private fun drawer(){
@@ -1220,7 +1179,7 @@ class MainActivity:Activity(){
         }
         row("Dock apps",(1..3).map{shortcut(it)?.name?:if(it==3)"Maps" else "Slot $it"}){pick(it+1)}
         row("Default launcher",listOf("Android Home settings")){open(Intent(Settings.ACTION_HOME_SETTINGS))}
-        row("C1 Drive   2.3.0",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
+        row("C1 Drive   2.3.1",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
     }
     private fun info(title:String,message:String){
         AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show()

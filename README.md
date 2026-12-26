@@ -1,4 +1,4 @@
-# C1 Drive 2.3.0
+# C1 Drive 2.3.1
 
 I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive**. It started with my own Citroën C1 and a simple goal of making an aftermarket Android screen feel like it came with the car.
 
@@ -6,13 +6,13 @@ I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive*
 
 C1 Drive is a native Kotlin home screen and OBD2 dashboard for Android 6+ head units. The launcher works offline with no adapter, account or Bluetooth connection. The app requests no internet permission.
 
-[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.3.0/C1-Drive-2.3.0.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.3.0)
+[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.3.1/C1-Drive-2.3.1.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.3.1)
 
 ![Citroën C1 offline home](docs/screenshots/native-home.png)
 
 [Compare all nine vehicle colors](#vehicle-colors)
 
-The status strip is read-only so Android can use the top edge. Controls, Settings and Prefs are in the bottom dock. **Dark** is the default home layout. Select **Prefs → Home layout** for **Light** or **Wide**. With diagnostics off, Dark and Light center the car on a softly lit background between GPS speed and trip totals. Long-press Phone, Radio or Camera to change the shortcuts below the car. Tap **3D** to return to the high-resolution front three-quarter view with satin paint, dark glass and soft contact shadows. Tap **Side** for the full side profile. **Wide** retains the original panoramic layout.
+The status strip is read-only so Android can use the top edge. Controls, Settings and Prefs are in the bottom dock. **Dark** is the default home layout. Select **Prefs → Home layout** for **Light** or **Wide**. With diagnostics off, Dark and Light center the car on a softly lit background between GPS speed and trip totals. Long-press any of the three dock shortcuts to change its app, or use **Prefs → Dock apps**. The optional CarPlay or Android Auto button has its own assignment. Tap **3D** to return to the high-resolution front three-quarter view with satin paint, dark glass and soft contact shadows. Tap **Side** for the full side profile. **Wide** retains the original panoramic layout.
 
 Turning on **Prefs → OBD2 diagnostics** restores the split dashboard in Dark and Light. Connecting an adapter or starting the simulator replaces the trip panel with live readings. Other pages keep the dark theme.
 
@@ -90,7 +90,7 @@ Screenshots use a 1024 × 600 Android emulator and injected GPS readings.
 
 Use the Music card for previous, play/pause and next. Tap its title to open your player, or hold it to assign one. Android dispatches media keys to the active player. **Controls → Track info** offers optional notification access for compatible media sessions. Android grants broad access, but C1 Drive only uses media session information and does not read or save notifications. If the Bluetooth receiver shares album art through Android, the Music card displays it offline. Players that share only text still show the track without a cover. Firmware radios and phone projection may handle their own controls.
 
-**Controls** also has volume, launcher brightness, night dimming, Wi-Fi and Bluetooth settings, and app shortcuts. Long-press to assign music, navigation, phone, radio, camera or equalizer apps. Availability depends on installed software. Camera shortcuts do not control the reverse trigger.
+**Controls** also has volume, launcher brightness, night dimming, Wi-Fi and Bluetooth settings, and track information access. Use **Apps** to open other installed software.
 
 ## Diagnostics
 

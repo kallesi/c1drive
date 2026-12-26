@@ -65,6 +65,13 @@ class CarView(context: android.content.Context) : View(context) {
             val next=Frame(key,image)
             post {
                 busy = false
+                // A preset change can overtake a slow render. Keep drag previews flowing,
+                // but never publish a superseded camera frame after a preset tap.
+                if (!isAttachedToWindow) return@post
+                if ((!dragging && (state != pose || key.dragging)) || w != width || h != height) {
+                    render()
+                    return@post
+                }
                 cached = next
                 frame = next
                 onFrameReady?.invoke()
