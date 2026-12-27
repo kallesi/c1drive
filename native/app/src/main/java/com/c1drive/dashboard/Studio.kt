@@ -64,6 +64,36 @@ class Glyph(ctx:Context,icon:String,val color:Int):View(ctx){
         fun ring(x:Int,y:Int,r:Float)=c.drawCircle(x.toFloat(),y.toFloat(),r,pen)
         mask?.let { c.drawBitmap(it,null,destination,ink); return }
         when(icon){
+            "Wifi" -> {
+                for(r in listOf(6f,11f,16f))c.drawArc(12-r,20-r,12+r,20+r,228f,84f,false,pen)
+                ring(12,19,1f)
+            }
+            "Bluetooth" -> {line(6,6,18,17);line(18,17,11,22);line(11,22,11,2);line(11,2,18,7);line(18,7,6,18)}
+            "Sun" -> {ring(12,12,4.7f);repeat(8){line(12,2,12,4);c.rotate(45f,12f,12f)}}
+            "Moon" -> c.drawPath(Path().apply{
+                moveTo(21f,14f);cubicTo(17f,26f,0f,21f,3f,10f)
+                quadTo(4f,4f,10f,3f);cubicTo(7f,10f,14f,17f,21f,14f);close()
+            },pen)
+            "Volume" -> {
+                line(2,9,6,9);line(6,9,11,5);line(11,5,11,19);line(11,19,6,15);line(6,15,2,15);line(2,15,2,9)
+                c.drawArc(5f,6f,17f,18f,-36f,72f,false,pen)
+                c.drawArc(1f,2f,21f,22f,-38f,76f,false,pen)
+            }
+            "Clean" -> {
+                c.drawPath(Path().apply{
+                    moveTo(10f,5f);quadTo(11f,12f,18f,13f);quadTo(11f,14f,10f,21f)
+                    quadTo(9f,14f,2f,13f);quadTo(9f,12f,10f,5f);close()
+                },pen)
+                line(19,2,19,8);line(16,5,22,5);line(20,17,20,21);line(18,19,22,19)
+            }
+            "Car" -> {
+                box(2,10,20,9,3f);line(3,11,6,5);line(6,5,18,5);line(18,5,21,11)
+                line(5,14,8,14);line(16,14,19,14);line(5,19,5,21);line(19,19,19,21)
+            }
+            "Layout" -> {box(2,4,20,16,3f);line(10,4,10,20);line(10,12,22,12)}
+            "Paint" -> {ring(8,9,5f);ring(16,9,5f);ring(12,16,5f)}
+            "Info" -> {ring(12,12,10f);line(12,11,12,17);ring(12,7,.6f)}
+            "Chevron" -> {line(9,6,15,12);line(15,12,9,18)}
             "Calculator" -> {
                 box(4,2,16,20,3f);line(8,7,16,7)
                 for(x in 8..16 step 4)for(y in 12..17 step 5)ring(x,y,.4f)

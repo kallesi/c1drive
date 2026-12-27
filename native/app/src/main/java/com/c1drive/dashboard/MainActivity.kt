@@ -980,14 +980,14 @@ class MainActivity:Activity(){
                 .setPositiveButton("Reset"){_,_->trip.reset();saveTrip();render()}.show()
         }
     }
-    private fun music(x:Int,y:Int,w:Int,compact:Boolean=false,integrated:Boolean=false){
-        if(!integrated){
+    private fun music(x:Int,y:Int,w:Int,compact:Boolean=false,integrated:Boolean=false,controlsCard:Boolean=false){
+        if(!integrated && !controlsCard){
         if(compact) panel(x,y,w,74,surface,18) else
         panel(x,y,w,124,if(day)surface else 0xb5101c29.toInt(),24)
         }
         val keySpace=if(integrated)84 else 59
         val track=if(compact)txt("",x+22,y+6,w-3*keySpace-42,62,18,ink,true) else txt("",x+18,y+7,w-36,43,17,ink,true)
-        val fallback=if(integrated)Glyph(this,"Media",highlight).also{place(it,37,442,30,30)} else null
+        val fallback=if(controlsCard)Glyph(this,"Media",highlight).also{place(it,x+14,y+11,34,34)} else if(integrated)Glyph(this,"Media",highlight).also{place(it,37,442,30,30)} else null
         val cover=ImageView(this).apply{
             scaleType=ImageView.ScaleType.CENTER_CROP
             background=box(0xff17191d.toInt(),8)
@@ -1003,7 +1003,13 @@ class MainActivity:Activity(){
             val holder=FrameLayout(this)
             holder.contentDescription=listOf("Previous","Play or pause","Next")[i]
             button(holder,if(integrated)0 else if(i==1)highlight else if(compact)0 else mutedButton,32){player.key(k)}
-            if(compact)place(holder,x+w-keySpace*(3-i)-10,y+10,keySpace-5,54) else place(holder,x+w*(2*i+1)/6-35,y+53,70,58)
+            if(controlsCard){
+                val edge=dp(62)
+                root.addView(holder,FrameLayout.LayoutParams(edge,edge).apply{
+                    leftMargin=((x+w*(2*i+1)/6)*sx).roundToInt()-edge/2
+                    topMargin=((y+90)*sy).roundToInt()-edge/2
+                })
+            }else if(compact)place(holder,x+w-keySpace*(3-i)-10,y+10,keySpace-5,54) else place(holder,x+w*(2*i+1)/6-35,y+53,70,58)
             holder
         }
         var state:Boolean?=null
@@ -1012,7 +1018,7 @@ class MainActivity:Activity(){
             cover.setImageBitmap(art)
             cover.visibility=if(art==null)View.GONE else View.VISIBLE
             fallback?.visibility=if(art==null)View.VISIBLE else View.GONE
-            track.setPadding(if(art==null)0 else if(integrated)dp(8) else size+dp(6),0,0,0)
+            track.setPadding(if(art==null && controlsCard)dp(45) else if(art==null)0 else if(integrated)dp(8) else size+dp(6),0,0,0)
             track.text=listOfNotNull(player.title,player.artist).joinToString("   ·   ")
             if(state!=player.playing){
                 state=player.playing
@@ -1066,51 +1072,99 @@ class MainActivity:Activity(){
         dialog.window?.decorView?.systemUiVisibility=5894
     }
     private fun controls(){
-        music(52,100,344)
         val audio=getSystemService(android.media.AudioManager::class.java)
-        panel(410,100,562,124)
-        fun slider(y:Int,title:String,maximum:Int,n:Int,set:(Int)->Unit){
-            txt(title,430,y,148,55,17,ink,true)
+        val stream=android.media.AudioManager.STREAM_MUSIC
+        panel(32,94,365,220,surface)
+        music(42,106,345,controlsCard=true)
+        val details=LinearLayout(this).apply{
+            gravity=Gravity.CENTER
+            addView(Glyph(context,"Info",secondary),dp(21),dp(21))
+            addView(label("Track info",16,ink,true).apply{setPadding(dp(9),0,dp(9),0)})
+            addView(Glyph(context,"Chevron",secondary),dp(18),dp(18))
+        }
+        button(details,mutedButton,16){
+            dialogBuilder().setTitle("Show track information?")
+                .setMessage("Android requires notification access for media sessions. This optional permission is broad. C1 Drive uses only media session information, including album art when shared by your Bluetooth player. Playback keys work without it.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Open settings"){_,_->open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}.show()
+        }
+        place(details,49,245,331,53)
+        fun slider(y:Int,title:String,icon:String,maximum:Int,n:Int,format:(Int)->String,set:(Int)->Unit):SeekBar{
+            panel(411,y,581,104,surface)
+            place(Glyph(this,icon,highlight),435,y+17,28,28)
+            txt(title,475,y+10,320,42,19,ink,true)
+            val readout=txt(format(n),800,y+10,162,42,18,highlight,true,Gravity.END)
             val bar=SeekBar(widgetContext).apply{
-                max=maximum;progress=n
+                contentDescription=title
+                max=maximum
+                progress=n
                 progressTintList=android.content.res.ColorStateList.valueOf(highlight)
                 thumbTintList=progressTintList
+                progressBackgroundTintList=android.content.res.ColorStateList.valueOf(tint(surface,secondary,.27f))
                 setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
-                    override fun onProgressChanged(view:SeekBar,v:Int,user:Boolean){if(user)set(v)}
+                    override fun onProgressChanged(view:SeekBar,v:Int,user:Boolean){
+                        readout.text=format(v)
+                        if(user)set(v)
+                    }
                     override fun onStartTrackingTouch(view:SeekBar){}
                     override fun onStopTrackingTouch(view:SeekBar){}
                 })
             }
-            place(bar,565,y,386,55)
+            place(bar,421,y+44,558,54)
+            return bar
         }
-        slider(105,"Volume",audio.getStreamMaxVolume(3),audio.getStreamVolume(3)){
-            runCatching{audio.setStreamVolume(3,it,0)}.onFailure{toast("Use the unit's volume control")}
+        val maximum=audio.getStreamMaxVolume(stream)
+        val volume=slider(94,"Media volume","Volume",maximum,audio.getStreamVolume(stream),{"$it / $maximum"}){
+            runCatching{audio.setStreamVolume(stream,it,0)}.onFailure{toast("Use the unit's volume control")}
         }
-        val current=window.attributes.screenBrightness
-        slider(162,"Brightness",100,if(current<0)60 else (current*100).toInt()){
-            put("light",(it.coerceAtLeast(5)/100f).toString());put("dim","false");brightness()
-        }
-        val actions=listOf("Trip","Wi-Fi","Bluetooth",if(on("dim"))"Restore brightness" else "Dim screen","OBD","Track info")
-        val shown=actions.filter{(enabled || it!="OBD") && (!manualScene || it!="Trip")}
-        shown.forEachIndexed{i,name->
-            val columns=(shown.size+1)/2
-            val row=i/columns
-            val step=930/if(row==0)columns else shown.size-columns
-            button(txt(name,52+i%columns*step,246+row*88,step-10,76,17,onHighlight,true,Gravity.CENTER),highlight){
-                when(actions.indexOf(name)){
-                    0->go("Trip")
-                    1->open(Intent(Settings.ACTION_WIFI_SETTINGS))
-                    2->open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-                    3->{put("dim",(!on("dim")).toString());brightness();render()}
-                    4->sources()
-                    else->dialogBuilder().setTitle("Show track information?")
-                        .setMessage("Android requires notification access for media sessions. This optional permission is broad. C1 Drive uses only media session information, including album art when shared by your Bluetooth player. Playback keys work without it.")
-                        .setNegativeButton("Cancel",null).setPositiveButton("Open settings"){_,_->open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}.show()
-                }
+        var lastVolumeCheck=0L
+        updates.add{
+            val now=SystemClock.elapsedRealtime()
+            if(!volume.isPressed && now-lastVolumeCheck>=750){
+                lastVolumeCheck=now
+                volume.progress=audio.getStreamVolume(stream)
             }
         }
-        txt("Brightness applies to C1 Drive.",52,424,510,49,16,secondary)
-        button(txt("Clean screen · parked only",612,426,350,55,16,ink,true,Gravity.CENTER),mutedButton){cleanScreen()}
+        val current=window.attributes.screenBrightness
+        val initial=if(current<0)runCatching{Settings.System.getInt(contentResolver,Settings.System.SCREEN_BRIGHTNESS)*100/255}.getOrDefault(60)
+            else (current*100).roundToInt()
+        var dimTile:LinearLayout?=null
+        slider(210,"App brightness","Sun",100,initial,{"${it.coerceAtLeast(5)}%"}){
+            val wasDim=on("dim")
+            put("light",(it.coerceAtLeast(5)/100f).toString())
+            put("dim","false")
+            brightness()
+            if(wasDim)dimTile?.let{tile->
+                (tile.getChildAt(0) as Glyph).bind("Moon",null)
+                (tile.getChildAt(1) as TextView).text="Dim screen"
+                tile.contentDescription="Dim screen"
+            }
+        }
+        val actions=QuickAction.visible(!manualScene,enabled)
+        val step=972/actions.size
+        actions.forEachIndexed{i,action->
+            val restore=action==QuickAction.DIM && on("dim")
+            val title=if(restore)"Restore" else action.title
+            val tile=LinearLayout(this).apply{
+                orientation=LinearLayout.VERTICAL
+                gravity=Gravity.CENTER
+                contentDescription=title
+                addView(Glyph(context,if(restore)"Sun" else action.icon,highlight),dp(35),dp(35))
+                addView(label(title,17,ink,true).apply{setPadding(0,dp(11),0,0)})
+                if(action==QuickAction.CLEAN)addView(label("Parked only",13,secondary))
+            }
+            if(action==QuickAction.DIM)dimTile=tile
+            button(tile,surface,22){
+                when(action){
+                    QuickAction.WIFI->open(Intent(Settings.ACTION_WIFI_SETTINGS))
+                    QuickAction.BLUETOOTH->open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                    QuickAction.TRIP->go("Trip")
+                    QuickAction.OBD->sources()
+                    QuickAction.DIM->{put("dim",(!on("dim")).toString());brightness();render()}
+                    QuickAction.CLEAN->cleanScreen()
+                }
+            }
+            place(tile,32+i*step,329,step-12,149)
+        }
     }
 
     private fun drawer(){
@@ -1138,175 +1192,272 @@ class MainActivity:Activity(){
         }
         place(grid,left,88,856,395)
     }
+    private var group=PreferenceGroup.DISPLAY
     private var scrollY=0
     private fun preferences(){
-        val scroll=ScrollView(widgetContext)
+        panel(32,87,224,398,surface)
+        PreferenceGroup.values().forEachIndexed{i,section->
+            val selected=section==group
+            val rail=LinearLayout(this).apply{
+                gravity=Gravity.CENTER_VERTICAL
+                setPadding(dp(15),0,dp(6),0)
+                isSelected=selected
+            }
+            val color=if(selected)onHighlight else ink
+            rail.addView(Glyph(this,section.icon,color),dp(26),dp(26))
+            rail.addView(label(section.title,18,color,true).apply{
+                gravity=Gravity.CENTER_VERTICAL
+                setPadding(dp(13),0,0,0)
+            },-1,-1)
+            button(rail,if(selected)highlight else Color.TRANSPARENT,16){
+                group=section
+                scrollY=0
+                render()
+            }
+            place(rail,41,97+i*64,206,58)
+        }
+        txt(group.hint,289,89,600,42,16,secondary)
+        val more=txt("",890,89,90,42,15,highlight,true,Gravity.END)
+        val scroll=ScrollView(widgetContext).apply{isScrollbarFadingEnabled=false}
         val stack=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         scroll.addView(stack)
-        place(scroll,left,85,856,398)
-        scroll.setOnScrollChangeListener{_,_,y,_,_->scrollY=y}
+        place(scroll,276,138,716,347)
+        fun updateCue(){
+            more.text=when{
+                scroll.canScrollVertically(1)->"More  ↓"
+                scroll.canScrollVertically(-1)->"Top  ↑"
+                else->""
+            }
+        }
+        more.setOnClickListener{scroll.fullScroll(if(scroll.canScrollVertically(1))View.FOCUS_DOWN else View.FOCUS_UP)}
+        scroll.setOnScrollChangeListener{_,_,y,_,_->if(scroll.isAttachedToWindow){scrollY=y;updateCue()}}
         val saved=scrollY
-        scroll.post{scroll.scrollTo(0,saved)}
+        scroll.post{scroll.scrollTo(0,saved);updateCue()}
+        val rowHeight=(63*sy).roundToInt()
+        val gap=(7*sy).roundToInt()
         fun row(title:String,options:List<String>,selected:Int=-1,colors:List<String>?=null,act:(Int)->Unit){
             val bar=LinearLayout(this).apply{
-                gravity=Gravity.CENTER_VERTICAL;setPadding(dp(18),dp(6),dp(8),dp(6))
-                background=box(card,17)
+                gravity=Gravity.CENTER_VERTICAL
+                setPadding(dp(15),dp(6),dp(7),dp(6))
+                background=box(surface,17)
             }
-            val lp=LinearLayout.LayoutParams(-1,dp(65)).apply{bottomMargin=dp(7)}
-            stack.addView(bar,lp)
-            bar.addView(label(title,17,ink,true).apply{gravity=Gravity.CENTER_VERTICAL},dp(213),-1)
+            stack.addView(bar,LinearLayout.LayoutParams(-1,rowHeight).apply{bottomMargin=gap})
+            val icon=when(title){
+                "Appearance"->"Sun"
+                "Home layout","Dashboard visual","Button style","Shortcut position"->"Layout"
+                "Time format","Floating clock"->"Clock"
+                "GPS"->"Maps"
+                "Body style","Vehicle"->"Car"
+                "Paint","Theme color","Background"->"Paint"
+                "OBD2 diagnostics","OBD connection"->"Graphs"
+                "Offline scene","Road pace","Live road motion"->"Road"
+                "Speed warning","Overheat simulation"->"Faults"
+                "Speed units","Floating gauge"->"Drive"
+                "GPS suggested gear","Gear calibration"->"Shift"
+                "Dashboard media"->"Media"
+                "Primary app","Dock apps"->"Apps"
+                "Default launcher","CarPlay / Auto button"->"Projection"
+                else->if(title.startsWith("C1 Drive"))"Info" else "Preferences"
+            }
+            bar.addView(Glyph(this,icon,highlight),dp(23),dp(23))
+            bar.addView(label(title,16,ink,true).apply{
+                gravity=Gravity.CENTER_VERTICAL
+                setPadding(dp(11),0,0,0)
+            },dp(202),-1)
+            val binary=options==listOf("Off","On") || options==listOf("On","Off")
+            if(binary){
+                val state=options[selected]=="On"
+                val switch=Switch(widgetContext).apply{
+                    isChecked=state
+                    isClickable=false
+                    isFocusable=false
+                    importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    thumbTintList=android.content.res.ColorStateList.valueOf(if(state)highlight else secondary)
+                    trackTintList=android.content.res.ColorStateList.valueOf(tint(surface,if(state)highlight else secondary,.38f))
+                }
+                bar.addView(label(options[selected],15,if(state)highlight else secondary,true).apply{
+                    gravity=Gravity.END or Gravity.CENTER_VERTICAL
+                    setPadding(0,0,dp(12),0)
+                },LinearLayout.LayoutParams(0,-1,1f))
+                bar.addView(switch,dp(63),-1)
+                bar.contentDescription=title+", "+options[selected]
+                button(bar,surface,17){act(1-selected)}
+                return
+            }
             options.forEachIndexed{i,name->
                 val active=i==selected
-                val fill=colors?.get(i)?.let{Color.parseColor(it)} ?: if(active)highlight else if(day)0x0f162441 else 0x11ffffff
+                val fill=colors?.get(i)?.let{Color.parseColor(it)} ?: if(active)highlight else mutedButton
                 val foreground=when{
                     colors!=null -> if(Color.red(fill)*3+Color.green(fill)*6+Color.blue(fill)>1450)night else white
                     active -> onHighlight
                     else -> ink
                 }
                 val v=label(if(colors!=null && active)"✓" else name,if(colors==null)15 else 23,foreground,true)
+                v.isSelected=active
+                if(colors!=null)v.contentDescription=listOf("Blue","Teal","Green","Purple","Red","Orange","White","Slate","Black")[i]
                 button(v,fill,13){act(i)}
-                bar.addView(v,LinearLayout.LayoutParams(0,-1,1f).apply{leftMargin=dp(6)})
+                bar.addView(v,LinearLayout.LayoutParams(0,-1,1f).apply{leftMargin=dp(5)})
             }
         }
         fun toggle(title:String,key:String,choices:List<String> = listOf("Off","On")){
             row(title,choices,if(on(key))1 else 0){put(key,(it==1).toString());render()}
         }
         val palette=listOf("#328AFF","#12B9BD","#29A56B","#B388FF","#E4464B","#F49B38","#EBEFF5","#555F73","#1D232D")
-        val themes=listOf("Dark","Light","Auto")
-        row("Appearance",themes,if(get("appearance")=="Auto")2 else if(day)1 else 0){
-            put("appearance",themes[it])
-            daylightMinute=-1
-            if(it==2)refreshDaylight() else appearance=appearance.copy(light=it==1)
-            render()
-        }
-        row("Home layout",listOf("Standard","Wide"),if(appearance.wide)1 else 0){
-            appearance=appearance.copy(wide=it==1)
-            put("format",if(appearance.wide)"Wide" else "Standard")
-            render()
-        }
-        toggle("Advanced mode","advanced")
-        if(features.advanced){
-            row("Dashboard visual",listOf("Brand logo","3D car"),if(features.model)1 else 0){
-                put("logoOnly",(it==0).toString())
-                if(it==0)CarView.trim()
-                render()
-            }
-            if(features.model)toggle("Drag to rotate","lockOrbit",listOf("On","Off"))
-            toggle("Dashboard media","hideMedia",listOf("On","Off"))
-        }
-        row("OBD2 diagnostics",listOf("Off","On"),if(enabled)1 else 0){setDiagnostics(it==1)}
-        row("GPS",listOf("Off","Automatic","Check GPS"),if(on("noGPS"))0 else 1){
-            if(it==2){
-                if(on("noGPS"))toast("Select Automatic to check GPS") else checkGps()
-            }else{
-                put("noGPS",(it==0).toString())
-                if(it==0){
-                    gpsStop()
+        when(group){
+            PreferenceGroup.DISPLAY -> {
+                val themes=listOf("Dark","Light","Auto")
+                row("Appearance",themes,if(get("appearance")=="Auto")2 else if(day)1 else 0){
+                    put("appearance",themes[it])
                     daylightMinute=-1
-                    refreshDaylight()
-                    suggestion=null
-                    if(!hasObdSpeed())trip.pause()
-                    history.forEach{sample->sample[0]=Double.NaN}
-                }else if(precise)gpsStart() else askGPS()
-                handler.removeCallbacks(tick);handler.post(tick)
-                render()
-            }
-        }
-        if(on("noGPS") && features.model){
-            row("Offline scene",listOf("Static","Road"),if(on("manualRoad"))1 else 0){chooseScene(it==1)}
-            if(on("manualRoad"))row("Road pace",(1..5).map{it.toString()},roadLevel-1){
-                put("roadLevel",(it+1).toString());render()
-            }
-        }else if(!on("noGPS"))toggle("GPS suggested gear","hideSuggestion",listOf("On","Off"))
-        if(!on("noGPS") || enabled){
-            val unit=if(on("mph")).621371 else 1.0
-            val limit=(warningLimit*unit).roundToInt()
-            row("Speed warning",listOf("Off","− 5",if(limit==0)"Set limit" else "$limit "+units[0],"+ 5"),if(limit==0)0 else 2){
-                if(it==2){
-                    val picker=NumberPicker(widgetContext).apply{
-                        minValue=5
-                        maxValue=if(on("mph"))125 else 200
-                        value=if(limit>0)limit else if(on("mph"))50 else 80
-                        wrapSelectorWheel=false
-                        descendantFocusability=ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                    }
-                    dialogBuilder().setTitle("Red speed warning above ("+units[0]+")")
-                        .setView(picker).setNegativeButton("Cancel",null)
-                        .setPositiveButton("Save"){_,_->put("warningKmh",(picker.value/unit).toString());render()}.show()
-                }else{
-                    val next=if(it==0)0 else ((if(limit==0)if(on("mph"))50 else 80 else limit)+(it-2)*5)
-                        .coerceIn(5,if(on("mph"))125 else 200)
-                    put("warningKmh",(next/unit).toString())
+                    if(it==2)refreshDaylight() else appearance=appearance.copy(light=it==1)
                     render()
                 }
-            }
-            if(features.model)row("Live road motion",listOf("Adaptive","Off","5 speeds"),if(on("still"))1 else 0){
-                if(it==2)go("Road motion") else {put("still",(it==1).toString());render()}
-            }
-        }
-        if(enabled){
-            row("OBD connection",listOf(mode,"Choose source")){sources()}
-            val hints=Switch(widgetContext).apply{
-                setTextSize(TypedValue.COMPLEX_UNIT_PX,17*scale)
-                setTextColor(ink)
-                setPadding(dp(18),0,dp(16),0)
-                background=box(card,17)
-                setOnCheckedChangeListener { _,checked ->
-                    if(isEnabled && checked==on("noEco"))put("noEco",(!checked).toString())
+                row("Home layout",listOf("Standard","Wide"),if(appearance.wide)1 else 0){
+                    appearance=appearance.copy(wide=it==1)
+                    put("format",if(appearance.wide)"Wide" else "Standard")
+                    render()
+                }
+                toggle("Time format","hours12",listOf("24-hour","12-hour · AM/PM"))
+                row(if(enabled)"Floating gauge" else "Floating clock",listOf("Off","On"),if(on("overlay"))1 else 0){
+                    put("overlay",(it==1).toString());render()
+                    if(it==1 && !Settings.canDrawOverlays(this))open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")))
                 }
             }
-            stack.addView(hints,LinearLayout.LayoutParams(-1,dp(65)).apply{bottomMargin=dp(7)})
-            updates.add{
-                val gear=currentGear()
-                hints.isEnabled=gear!=null
-                hints.isChecked=Engine.hintsEnabled(gear,on("noEco"))
-                hints.text=if(gear==null)"Shift arrows  ·  Waiting for OBD speed and RPM" else "Shift arrows"
+            PreferenceGroup.VEHICLE -> {
+                row("Vehicle",listOf("Citroën C1","Toyota Aygo","Peugeot 107"),listOf("C1","Aygo","107").indexOf(vehicle)){
+                    put("vehicle",listOf("C1","Aygo","107")[it]);render()
+                }
+                if(features.model)row("Body style",listOf("3 doors","5 doors"),if(doors=="5")1 else 0){put("doors",if(it==1)"5" else "3");render()}
+                row("Paint",palette.map{""},palette.indexOf(get("paint","#328AFF")),palette){put("paint",palette[it]);render()}
+                row("Background",listOf("Match car","Independent"),if(get("theme")=="")0 else 1){
+                    put("theme",if(it==0)"" else get("paint","#328AFF"));render()
+                }
+                row("Theme color",palette.map{""},palette.indexOf(get("theme")),palette){put("theme",palette[it]);render()}
             }
-            if(mode=="Simulator")run{
-                row("Overheat simulation",listOf("Off","On"),if(hot)1 else 0){hot=it==1;codes=if(hot)listOf("P0217") else emptyList();render()}
+            PreferenceGroup.DRIVING -> {
+                row("GPS",listOf("Off","Automatic","Check GPS"),if(on("noGPS"))0 else 1){
+                    if(it==2){
+                        if(on("noGPS"))toast("Select Automatic to check GPS") else checkGps()
+                    }else{
+                        put("noGPS",(it==0).toString())
+                        if(it==0){
+                            gpsStop()
+                            daylightMinute=-1
+                            refreshDaylight()
+                            suggestion=null
+                            if(!hasObdSpeed())trip.pause()
+                            history.forEach{sample->sample[0]=Double.NaN}
+                        }else if(precise)gpsStart() else askGPS()
+                        handler.removeCallbacks(tick);handler.post(tick)
+                        render()
+                    }
+                }
+                if(on("noGPS") && features.model){
+                    row("Offline scene",listOf("Static","Road"),if(on("manualRoad"))1 else 0){chooseScene(it==1)}
+                    if(on("manualRoad"))row("Road pace",(1..5).map{it.toString()},roadLevel-1){
+                        put("roadLevel",(it+1).toString());render()
+                    }
+                }else if(!on("noGPS"))toggle("GPS suggested gear","hideSuggestion",listOf("On","Off"))
+                if(!on("noGPS") || enabled){
+                    val unit=if(on("mph")).621371 else 1.0
+                    val limit=(warningLimit*unit).roundToInt()
+                    row("Speed warning",listOf("Off","− 5",if(limit==0)"Set limit" else "$limit "+units[0],"+ 5"),if(limit==0)0 else 2){
+                        if(it==2){
+                            val picker=NumberPicker(widgetContext).apply{
+                                minValue=5
+                                maxValue=if(on("mph"))125 else 200
+                                value=if(limit>0)limit else if(on("mph"))50 else 80
+                                wrapSelectorWheel=false
+                                descendantFocusability=ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                            }
+                            dialogBuilder().setTitle("Red speed warning above ("+units[0]+")")
+                                .setView(picker).setNegativeButton("Cancel",null)
+                                .setPositiveButton("Save"){_,_->put("warningKmh",(picker.value/unit).toString());render()}.show()
+                        }else{
+                            val next=if(it==0)0 else ((if(limit==0)if(on("mph"))50 else 80 else limit)+(it-2)*5)
+                                .coerceIn(5,if(on("mph"))125 else 200)
+                            put("warningKmh",(next/unit).toString())
+                            render()
+                        }
+                    }
+                    if(features.model)row("Live road motion",listOf("Adaptive","Off","5 speeds"),if(on("still"))1 else 0){
+                        if(it==2)go("Road motion") else {put("still",(it==1).toString());render()}
+                    }
+                }
+                if(!manualScene || enabled)toggle("Speed units","mph",listOf("km/h","mph"))
             }
-            toggle("Auto-connect","auto")
-            val rates=listOf("9600","38400","57600","115200")
-            row("USB baud",rates,rates.indexOf(get("baud","38400"))){put("baud",rates[it]);render()}
-            val ratio=get("scale","1").toDouble()
-            row("Gear calibration",listOf("− 1%","Reset · ${(ratio*100).roundToInt()}%","+ 1%")){
-                put("scale",(if(it==1)1.0 else (ratio+(it-1)*.01).coerceIn(.75,1.25)).toString());render()
+            PreferenceGroup.APPS -> {
+                toggle("CarPlay / Auto button","showPrimary")
+                if(on("showPrimary")){
+                    row("Shortcut position",listOf("Left","Right"),if(on("right"))1 else 0){put("right",(it==1).toString());render()}
+                    val styles=PrimaryStyle.values()
+                    row("Button style",styles.map{it.label},primaryStyle.ordinal){
+                        put("primaryStyle",styles[it].name)
+                        render()
+                    }
+                    val selected=shortcut(0)?.name ?: if(get("app0").isBlank())"Auto · no receiver" else "App unavailable"
+                    row("Primary app",listOf(selected,"Choose app")){pick(0)}
+                }
+                row("Dock apps",(1..3).map{shortcut(it)?.name?:if(it==3)"Maps" else "Slot $it"}){pick(it+1)}
+                row("Default launcher",listOf("Android Home settings")){open(Intent(Settings.ACTION_HOME_SETTINGS))}
+            }
+            PreferenceGroup.OBD -> {
+                row("OBD2 diagnostics",listOf("Off","On"),if(enabled)1 else 0){setDiagnostics(it==1)}
+                if(enabled){
+                    row("OBD connection",listOf(mode,"Choose source")){sources()}
+                    val gearRow=LinearLayout(this).apply{
+                        gravity=Gravity.CENTER_VERTICAL
+                        setPadding(dp(15),0,dp(16),0)
+                        background=box(surface,17)
+                        addView(Glyph(context,"Shift",highlight),dp(23),dp(23))
+                    }
+                    val hints=Switch(widgetContext).apply{
+                        setTextSize(TypedValue.COMPLEX_UNIT_PX,16*scale)
+                        setTextColor(ink)
+                        setPadding(dp(11),0,0,0)
+                        setOnCheckedChangeListener { _,checked ->
+                            if(isEnabled && checked==on("noEco"))put("noEco",(!checked).toString())
+                        }
+                    }
+                    gearRow.addView(hints,-1,-1)
+                    stack.addView(gearRow,LinearLayout.LayoutParams(-1,rowHeight).apply{bottomMargin=gap})
+                    updates.add{
+                        val gear=currentGear()
+                        hints.isEnabled=gear!=null
+                        hints.isChecked=Engine.hintsEnabled(gear,on("noEco"))
+                        hints.text=if(gear==null)"Shift arrows  ·  Waiting for OBD speed and RPM" else "Shift arrows"
+                    }
+                    if(mode=="Simulator")run{
+                        row("Overheat simulation",listOf("Off","On"),if(hot)1 else 0){hot=it==1;codes=if(hot)listOf("P0217") else emptyList();render()}
+                    }
+                    toggle("Auto-connect","auto")
+                    val rates=listOf("9600","38400","57600","115200")
+                    row("USB baud",rates,rates.indexOf(get("baud","38400"))){put("baud",rates[it]);render()}
+                    val ratio=get("scale","1").toDouble()
+                    row("Gear calibration",listOf("− 1%","Reset · ${(ratio*100).roundToInt()}%","+ 1%")){
+                        put("scale",(if(it==1)1.0 else (ratio+(it-1)*.01).coerceIn(.75,1.25)).toString());render()
+                    }
+                }
+            }
+            PreferenceGroup.ADVANCED -> {
+                toggle("Advanced mode","advanced")
+                if(features.advanced){
+                    row("Dashboard visual",listOf("Brand logo","3D car"),if(features.model)1 else 0){
+                        put("logoOnly",(it==0).toString())
+                        if(it==0)CarView.trim()
+                        render()
+                    }
+                    if(features.model)toggle("Drag to rotate","lockOrbit",listOf("On","Off"))
+                    toggle("Dashboard media","hideMedia",listOf("On","Off"))
+                }
+                if(features.model)row("3D renderer",listOf("Auto · GPU","Software"),if(on("software"))1 else 0){
+                    put("software",(it==1).toString())
+                    CarView.trim()
+                    render()
+                }
+                row("C1 Drive   ${packageManager.getPackageInfo(packageName,0).versionName}",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
             }
         }
-        toggle("CarPlay / Auto button","showPrimary")
-        if(on("showPrimary")){
-            row("Shortcut position",listOf("Left","Right"),if(on("right"))1 else 0){put("right",(it==1).toString());render()}
-            val styles=PrimaryStyle.values()
-            row("Button style",styles.map{it.label},primaryStyle.ordinal){
-                put("primaryStyle",styles[it].name)
-                render()
-            }
-            val selected=shortcut(0)?.name ?: if(get("app0").isBlank())"Auto · no receiver" else "App unavailable"
-            row("Primary app",listOf(selected,"Choose app")){pick(0)}
-        }
-        toggle("Time format","hours12",listOf("24-hour","12-hour · AM/PM"))
-        row("Vehicle",listOf("Citroën C1","Toyota Aygo","Peugeot 107"),listOf("C1","Aygo","107").indexOf(vehicle)){
-            put("vehicle",listOf("C1","Aygo","107")[it]);render()
-        }
-        if(features.model)row("Body style",listOf("3 doors","5 doors"),if(doors=="5")1 else 0){put("doors",if(it==1)"5" else "3");render()}
-        row("Paint",palette.map{""},palette.indexOf(get("paint","#328AFF")),palette){put("paint",palette[it]);render()}
-        row("Background",listOf("Match car","Independent"),if(get("theme")=="")0 else 1){
-            put("theme",if(it==0)"" else get("paint","#328AFF"));render()
-        }
-        row("Theme color",palette.map{""},palette.indexOf(get("theme")),palette){put("theme",palette[it]);render()}
-        if(!manualScene || enabled)toggle("Speed units","mph",listOf("km/h","mph"))
-        if(features.model)row("3D renderer",listOf("Auto · GPU","Software"),if(on("software"))1 else 0){
-            put("software",(it==1).toString())
-            CarView.trim()
-            render()
-        }
-        row(if(enabled)"Floating gauge" else "Floating clock",listOf("Off","On"),if(on("overlay"))1 else 0){
-            put("overlay",(it==1).toString());render()
-            if(it==1 && !Settings.canDrawOverlays(this))open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")))
-        }
-        row("Dock apps",(1..3).map{shortcut(it)?.name?:if(it==3)"Maps" else "Slot $it"}){pick(it+1)}
-        row("Default launcher",listOf("Android Home settings")){open(Intent(Settings.ACTION_HOME_SETTINGS))}
-        row("C1 Drive   ${packageManager.getPackageInfo(packageName,0).versionName}",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
     }
     private fun info(title:String,message:String){
         dialogBuilder().setTitle(title).setMessage(message).setPositiveButton("OK",null).show()
