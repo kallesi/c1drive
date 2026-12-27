@@ -1,4 +1,4 @@
-# C1 Drive 2.4.3
+# C1 Drive 2.5.0
 
 I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive**. It started with my own Citroën C1 and a simple goal of making an aftermarket Android screen feel like it came with the car.
 
@@ -6,15 +6,21 @@ I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive*
 
 C1 Drive is a native Kotlin home screen and OBD2 dashboard for Android 6+ head units. The launcher works offline with no adapter, account or Bluetooth connection. The app requests no internet permission.
 
-[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.4.3/C1-Drive-2.4.3.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.4.3)
+[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.5.0/C1-Drive-2.5.0.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.5.0)
 
 ![Citroën C1 offline home](docs/screenshots/native-home.png)
 
 [Compare all nine vehicle colors](#vehicle-colors)
 
-The status strip is read-only so Android can use the top edge. Controls, Settings and Prefs are in the bottom dock. **Prefs → Appearance** switches the whole launcher between **Light** and **Dark**. Select **Standard** or **Wide** separately under **Prefs → Home layout**. Upgrading keeps your old selection. New installations start in Dark. With diagnostics off, Dark and Light center the car on a softly lit background between GPS speed and trip totals. Long-press any of the three dock shortcuts to change its app, or use **Prefs → Dock apps**. The optional CarPlay or Android Auto button has its own assignment. Tap **3D** to return to the high-resolution front three-quarter view with satin paint, dark glass and soft contact shadows. Tap **Side** for the full side profile. **Wide** retains the original panoramic layout.
+The status strip is read-only so Android can use the top edge. Controls, Settings and Prefs are in the bottom dock. **Prefs → Appearance** switches the whole launcher between **Light** and **Dark**. Select **Standard** or **Wide** separately under **Prefs → Home layout**. Upgrading keeps your old selection. New installations start in Dark. With diagnostics off, Dark and Light center the car on a softly lit background between GPS speed and trip totals. Long-press any of the three dock shortcuts to change its app, or use **Prefs → Dock apps**. The optional CarPlay or Android Auto button has its own assignment. Drag the 3D car to inspect it while parked. Release to return to the front three-quarter driving view. **Wide** retains the original panoramic layout.
 
 Turning on **Prefs → OBD2 diagnostics** restores the split dashboard in Dark and Light. Connecting an adapter or starting the simulator replaces the trip panel with live readings. Preferences, Controls, Apps, trips, diagnostics, dialogs and the floating overlay follow the selected appearance. The **Settings** shortcut opens Android system settings, which use the radio’s own theme.
+
+## Offline display controls
+
+- **Prefs → Appearance → Auto** uses the local solar day when a GPS fix is available. Otherwise it uses Light from 06:00 to 18:00 local time. Dark and Light remain manual overrides.
+- **Prefs → Speed warning** turns the speed digits red above a personal threshold. Tap the center value to set it or adjust it in steps of five. It starts off, uses the selected units and does not detect posted limits or control the car. Decorative road motion never supplies a speed reading.
+- **Controls → Clean screen** blocks touches inside C1 Drive while parked. Hold the center for two seconds or use Back to exit. Detected movement closes the screen. Without a speed source, the launcher cannot tell whether you are parked.
 
 ## See it in motion
 
@@ -69,7 +75,7 @@ Allow **precise location while using the app** to use the head unit’s GPS rece
 
 Tap the speed card or **Controls → Trip** for trip distance, moving time, moving average and top speed. Only totals are saved. Trip recording pauses when C1 Drive leaves the foreground. The simulator never contributes to the trip.
 
-**Prefs → Live road motion → 5 speeds** opens a preview and lets you adjust the four changeover speeds. Defaults are 15, 35, 60 and 90 km/h. The road stops below 1 km/h, when data expires, and in manual camera views. Tap **3D** or **Reset** to return to the moving-road view. Turn road motion off for a static background.
+**Prefs → Live road motion → 5 speeds** opens a preview and lets you adjust the four changeover speeds. Defaults are 15, 35, 60 and 90 km/h. The road stops below 1 km/h, when data expires, and while you rotate the car. Motion resumes once the car is aligned again. Turn road motion off for a static background.
 
 While driving, the launcher uses the orbit mesh with a muted finish. Both lane markers follow its camera projection. Trees move past the distant buildings. The sun uses the local clock and an approximate solar position when a GPS fix is available. Without a fix the illustration uses a 06:00–18:00 local daylight cycle. The night sky uses a decorative moon. No coordinates are written to storage or sent over the network.
 
@@ -81,7 +87,7 @@ Screenshots use a 1024 × 600 Android emulator and injected GPS readings.
 1. While parked, connect the head unit to Wi-Fi or a phone hotspot. Download the APK in the head unit’s browser. Allow installation from that browser if Android asks, then turn the permission off again.
 2. Open C1 Drive and test **Settings** (Android) and **Prefs** (C1 Drive). Select **Prefs → Default launcher** if you want Home to open C1 Drive. Some factory units restrict this setting.
 3. Turn on **Prefs → CarPlay / Auto button** to show the optional large shortcut. It defaults to off and keeps your choice of app when hidden. **Prefs → Button style** selects CarPlay, Android Auto, App icon or Text only. Long-press the large dock key or use **Primary app** to choose its launch target independently. Automatic detection looks for CPLink by default and common compatible receivers in Android Auto mode. A compatible receiver app and hardware are required. Changing the label does not change the receiver’s protocol.
-4. Tap **Maps** to open your installed maps app. Hold the shortcut to select another app or restore the default. Existing custom assignments are preserved. In **Prefs**, choose the shortcut side, vehicle, door count and paint. **Time format → 12-hour · AM/PM** changes the home clock, status clock and floating clock. The backdrop and controls follow the paint unless you pick a separate theme color. Drag the vehicle to orbit or select a view. Fixed side mode locks the view. Tap **3D** (or **Reset** in Wide and diagnostics) to return to the default camera.
+4. Tap **Maps** to open your installed maps app. Hold the shortcut to select another app or restore the default. Existing custom assignments are preserved. In **Prefs**, choose the shortcut side, vehicle, door count and paint. **Time format → 12-hour · AM/PM** changes the home clock, status clock and floating clock. The backdrop and controls follow the paint unless you pick a separate theme color. Older Fixed side selections now open in the interactive 3D view.
 5. The optional floating clock (a gauge with diagnostics enabled) needs Android's display-over-other-apps permission. It follows the primary shortcut until dismissed or you return home.
 
 | Preferences in Light | Preferences in Dark |

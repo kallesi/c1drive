@@ -59,7 +59,7 @@ class DriveSceneTest {
     }
     @Test fun tripFramesFitAllDashboardCards(){
         val renderer=Rasterizer{File("src/main/assets",it).inputStream()}
-        for((w,h) in listOf(545 to 318,589 to 320,366 to 195,560 to 242)){
+        for((w,h) in listOf(545 to 365,589 to 378,366 to 244,560 to 294)){
             for(profile in listOf("C1","107","Aygo"))for(doors in listOf("3","5")){
                 val pixels=renderer.draw(drivePose(profile,doors,0xff328aff.toInt()),w,h)
                 assertTrue(pixels.count{it!=0}>w*h/8)

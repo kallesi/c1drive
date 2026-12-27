@@ -56,9 +56,6 @@ class MainActivity:Activity(){
         return badge!!
     }
     private var page="Drive"
-    private var yaw=.535f
-    private var pitch=.165f
-    private var preset="Reset"
     private var mode="Offline"
     private var status="Offline"
     private var hot=false
@@ -122,7 +119,7 @@ class MainActivity:Activity(){
                 db.rawQuery("SELECT value FROM catalystLocalStorage WHERE key=?",arrayOf("c1-drive")).use {
                     if(it.moveToFirst()){
                         val j=JSONObject(it.getString(0))
-                        for(k in listOf("paint","vehicle","doors","hours12","scale","overlay","baud","mph","auto","address","mode","lite"))
+                        for(k in listOf("paint","vehicle","doors","hours12","scale","overlay","baud","mph","auto","address","mode"))
                             if(j.has(k))put(k,j.getString(k))
                         if(!j.optBoolean("eco",true))put("noEco","true")
                         val old=j.optJSONArray("shortcuts")
@@ -137,6 +134,7 @@ class MainActivity:Activity(){
         super.onCreate(state)
         migrate()
         appearance=Appearance.restore(get("layout"),prefs.getString("appearance",null),prefs.getString("format",null))
+        refreshDaylight()
         brightness()
         root=FrameLayout(this)
         setContentView(root)
@@ -170,6 +168,7 @@ class MainActivity:Activity(){
     }
     override fun onPause(){
         visible=false
+        cleaning?.dismiss()
         player.pause();gpsStop();trip.pause();saveTrip()
         updates.forEach{it()}
         handler.removeCallbacks(tick)
@@ -283,19 +282,30 @@ class MainActivity:Activity(){
     private val widgetContext:Context get()=if(day)ContextThemeWrapper(this,android.R.style.Theme_Material_Light) else this
     private fun dialogBuilder()=AlertDialog.Builder(this,if(day)android.R.style.Theme_Material_Light_Dialog_Alert else android.R.style.Theme_Material_Dialog_Alert)
 
+    private var daylightMinute=-1L
+    private fun refreshDaylight():Boolean{
+        if(get("appearance")!="Auto")return false
+        val minute=System.currentTimeMillis()/60000
+        if(minute==daylightMinute)return false
+        daylightMinute=minute
+        val light=skyAt(Calendar.getInstance(),solarLat,solarLon).day
+        if(day==light)return false
+        appearance=appearance.copy(light=light)
+        return true
+    }
+
+    private val warningLimit get()=get("warningKmh").toDoubleOrNull() ?: 0.0
+    private fun updateSpeed(view:TextView){
+        view.text=value(0)
+        val color=if(overLimit(roadSpeed(),warningLimit,on("mph")))appearance.danger else ink
+        if(view.currentTextColor!=color)view.setTextColor(color)
+    }
+
     private val manualScene get()=on("noGPS") && !live
     private val roadLevel get()=get("roadLevel","3").toIntOrNull()?.coerceIn(1,5)?:3
     private fun chooseScene(road:Boolean){
         put("manualRoad",road.toString())
-        if(page=="Drive" && (!road || (preset=="Reset" && !on("lite")))){
-            updates.forEach{it()}
-            return
-        }
-        if(road){
-            preset="Reset"
-            put("lite","false")
-        }
-        render()
+        if(page=="Drive")updates.forEach{it()} else render()
     }
     private fun sceneButtons(wide:Boolean){
         val road=on("manualRoad")
@@ -377,7 +387,7 @@ class MainActivity:Activity(){
         button(View(this).also{it.contentDescription="Trip computer";place(it,785,86,216,272)},0,26){go("Trip")}
         var shown=""
         updates.add{
-            speed.text=value(0)
+            updateSpeed(speed)
             showGuidance(source,speedLabel())
             meter.update(roadSpeed())
             val now=clock()
@@ -429,7 +439,7 @@ class MainActivity:Activity(){
             }
             link.text=if(!enabled)"" else listOf(if(live)mode else "OBD",alert.ifEmpty{status}).filter{it.isNotBlank()}.joinToString("   ·   ")
             link.setTextColor(if(alert!="")appearance.danger else if(live)highlight else secondary)
-            speed.text=value(0)
+            updateSpeed(speed)
             if(!live)showGuidance(source,units[0]+"  ·  "+speedLabel())
             val now=clock()
             if(now!=shown){
@@ -629,7 +639,7 @@ class MainActivity:Activity(){
                 val suggestionLabel=txt("",90,332,250,32,16,highlight,true,Gravity.CENTER)
                 button(View(this).also{place(it,44,231,342,99)}){go("Trip")}
                 updates.add{
-                    speed.text=value(0)
+                    updateSpeed(speed)
                     source.text=if(roadSpeed().isFinite())speedSource()+"  ·  "+units[0] else speedSource()
                     showGuidance(suggestionLabel,speedLabel(suggestionOnly=true))
                     distance.text=distanceLabel()
@@ -659,7 +669,7 @@ class MainActivity:Activity(){
             speed.setOnClickListener{guide(0)};rpm.setOnClickListener{guide(1)}
             updates.add{
                 val gear=currentGear()
-                speed.text=value(0)
+                updateSpeed(speed)
                 val hint=shiftLabel(gear,arrow,speed)
                 val label=hint.ifEmpty{speedLabel()}
                 showGuidance(detail,units[0]+"  ·  "+label,hint.isNotEmpty())
@@ -687,71 +697,50 @@ class MainActivity:Activity(){
         val model=CarView(this)
         fun position(v:View){
             when{
-                hero->place(v,227,49,545,318)
-                compact->place(v,47,158,366,195)
-                else->place(v,x+offset,if(live)85 else 94,if(live)560 else 589,if(live)242 else 320)
+                hero->place(v,227,49,545,365)
+                compact->place(v,47,158,366,244)
+                else->place(v,x+offset,if(live)85 else 94,if(live)560 else 589,if(live)294 else 378)
             }
         }
         position(road)
-        // Speed controls only the road and wheels, never the body or camera.
-        fun pose(moving:Boolean=false){
-            model.request(if(preset=="Reset")drivePose(vehicle,doors,paint)
-                else Pose(yaw,pitch,vehicle,doors,paint),moving)
-        }
-        if(!on("lite"))updates.add{
-            val animation=if(visible && preset=="Reset")
-                sceneSpeed(roadSpeed(),manual,on("manualRoad"),roadLevel,on("still")) else 0.0
-            road.update(animation,solarLat,solarLon)
-        }
-        val labels=mutableListOf<TextView>()
-        var px=0f;var py=0f
-        model.setOnTouchListener{_,event->
-            if(event.actionMasked==MotionEvent.ACTION_MOVE && !on("lite")){
-                if(preset=="Reset"){
-                    yaw=DRIVE_YAW;pitch=DRIVE_PITCH
-                    road.update(0.0,null,null)
-                }
-                if(preset!="")labels.forEach{it.setTextColor(ink);if(hero)it.background=null}
-                preset=""
-                yaw-=(event.x-px)*.011f/scale
-                pitch=(pitch+(event.y-py)*.008f/scale).coerceIn(.03f,1.565f)
-                pose(moving=true)
-            }
-            if(event.actionMasked==MotionEvent.ACTION_UP || event.actionMasked==MotionEvent.ACTION_CANCEL){
-                if(preset=="" && !on("lite"))pose()
-                updates.forEach{it()}
-            }
-            px=event.x;py=event.y;true
-        }
         position(model)
         position(road.bind(model))
-        if(on("lite"))model.request(Pose(0f,.035f,vehicle,doors,paint)) else pose()
-        val buttons=listOf("Side","Top","Chase","Reset")
-        val y=if(hero)359 else if(compact)354 else if(live)328 else 417
-        if(!on("lite")){
-            if(!compact && !hero)panel(x+offset+62,y,456,54,if(day)surface else 0x8807101d.toInt(),27)
-            val active=if(day)white else 0x29ffffff
-            if(hero)place(View(this).apply{background=box(if(day)0x13000000 else 0x46000000,26)},311,y+1,380,51)
-            buttons.forEachIndexed{i,name->
-                val v=txt(if(hero && i==3)"3D" else name,if(hero)315+i*93 else if(compact)20+i*105 else x+offset+64+i*113,y+3,if(hero)92 else if(compact)104 else 112,48,16,if(preset==name)highlight else ink,true,Gravity.CENTER)
-                labels.add(v)
-                if(hero && i==3)v.contentDescription="Reset 3D view"
-                button(v,if(hero && preset==name)active else 0,24){
-                    yaw=listOf(0f,0f,-1.571f,.535f)[i];pitch=listOf(.035f,1.565f,.32f,.165f)[i]
-                    preset=name
-                    labels.forEachIndexed{k,l->
-                        l.setTextColor(if(k==i)highlight else ink)
-                        if(hero)l.background=box(if(k==i)active else 0,24)
+        val home=drivePose(vehicle,doors,paint)
+        model.request(home)
+        // DriveRoad gates motion on the frame actually visible, including during return.
+        updates.add {
+            val speed=if(visible)sceneSpeed(roadSpeed(),manual,on("manualRoad"),roadLevel,on("still")) else 0.0
+            road.update(speed,solarLat,solarLon)
+        }
+        val slop=ViewConfiguration.get(this).scaledTouchSlop
+        var start=home
+        var x0=0f
+        var y0=0f
+        var dragging=false
+        model.contentDescription="Drag to rotate the car. Release to return to the driving view."
+        model.setOnTouchListener { _,event ->
+            when(event.actionMasked){
+                MotionEvent.ACTION_DOWN -> {
+                    x0=event.x
+                    y0=event.y
+                    dragging=false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx=event.x-x0
+                    val dy=event.y-y0
+                    if(!dragging && dx*dx+dy*dy>slop*slop){
+                        start=model.displayedPose ?: home
+                        dragging=true
                     }
-                    v.scaleX=.93f;v.scaleY=.93f
-                    v.animate().scaleX(1f).scaleY(1f).setDuration(230)
-                        .setInterpolator(android.view.animation.OvershootInterpolator(1.3f)).start()
-                    model.transition(if(preset=="Reset")drivePose(vehicle,doors,paint)
-                        else Pose(yaw,pitch,vehicle,doors,paint))
-                    updates.forEach{it()}
+                    if(dragging)model.request(orbitPose(start,dx/scale,dy/scale),moving=true)
+                }
+                MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL -> {
+                    if(dragging)model.transition(home)
+                    dragging=false
                 }
             }
-        }else button(txt("View 3D",if(hero)405 else if(compact)135 else x+offset+140,y,190,54,16,ink,true,Gravity.CENTER),if(day)0x16162332 else 0x55162332,26){put("lite","false");render()}
+            true
+        }
     }
     private val player by lazy {Player(this){refreshMusic?.invoke()}}
     private var refreshMusic:(()->Unit)?=null
@@ -827,6 +816,7 @@ class MainActivity:Activity(){
             quality=fixQuality(now-stamp,accuracyMetres,fix.speed.takeIf{fix.hasSpeed()},
                 if(Build.VERSION.SDK_INT>=26 && fix.hasSpeedAccuracy())fix.speedAccuracyMetersPerSecond else null)
             if(quality!=FixQuality.READY || (gpsTime>=0 && stamp-gpsTime<400))return
+            if(solarLat==null)daylightMinute=-1
             solarLat=fix.latitude;solarLon=fix.longitude
             gpsTime=stamp
             gpsSpeed=if(fix.speed<.9f)0.0 else fix.speed.toDouble()
@@ -1019,6 +1009,40 @@ class MainActivity:Activity(){
         attrs.screenBrightness=if(on("dim")) .08f else get("light","-1").toFloat()
         window.attributes=attrs
     }
+    private var cleaning:Dialog?=null
+    private fun cleanScreen(){
+        if(roadSpeed()>=1.0){toast("Park before cleaning the screen");return}
+        val dialog=Dialog(this,android.R.style.Theme_Material_NoActionBar_Fullscreen)
+        val layer=FrameLayout(this).apply{
+            setBackgroundColor(Color.BLACK)
+            isClickable=true
+        }
+        val exit=label("Hold to exit cleaning mode",18,Color.WHITE,true)
+        layer.addView(exit,FrameLayout.LayoutParams(dp(340),dp(86),Gravity.CENTER))
+        val done=Runnable{dialog.dismiss()}
+        exit.setOnTouchListener{v,event->
+            when(event.actionMasked){
+                MotionEvent.ACTION_DOWN -> {
+                    exit.text="Keep holding…"
+                    v.postDelayed(done,2000)
+                }
+                MotionEvent.ACTION_MOVE -> if(event.x !in 0f..v.width.toFloat() || event.y !in 0f..v.height.toFloat()){
+                    v.removeCallbacks(done)
+                    exit.text="Hold to exit cleaning mode"
+                }
+                else -> {
+                    v.removeCallbacks(done)
+                    exit.text="Hold to exit cleaning mode"
+                }
+            }
+            true
+        }
+        dialog.setContentView(layer)
+        dialog.setOnDismissListener{exit.removeCallbacks(done);cleaning=null}
+        cleaning=dialog
+        dialog.show()
+        dialog.window?.decorView?.systemUiVisibility=5894
+    }
     private fun controls(){
         music(52,100,344)
         val audio=getSystemService(android.media.AudioManager::class.java)
@@ -1063,7 +1087,8 @@ class MainActivity:Activity(){
                 }
             }
         }
-        txt("Brightness applies to C1 Drive.",52,424,920,49,16,secondary)
+        txt("Brightness applies to C1 Drive.",52,424,510,49,16,secondary)
+        button(txt("Clean screen · parked only",612,426,350,55,16,ink,true,Gravity.CENTER),mutedButton){cleanScreen()}
     }
 
     private fun drawer(){
@@ -1125,9 +1150,11 @@ class MainActivity:Activity(){
             row(title,choices,if(on(key))1 else 0){put(key,(it==1).toString());render()}
         }
         val palette=listOf("#328AFF","#12B9BD","#29A56B","#B388FF","#E4464B","#F49B38","#EBEFF5","#555F73","#1D232D")
-        row("Appearance",listOf("Dark","Light"),if(day)1 else 0){
-            appearance=appearance.copy(light=it==1)
-            put("appearance",if(day)"Light" else "Dark")
+        val themes=listOf("Dark","Light","Auto")
+        row("Appearance",themes,if(get("appearance")=="Auto")2 else if(day)1 else 0){
+            put("appearance",themes[it])
+            daylightMinute=-1
+            if(it==2)refreshDaylight() else appearance=appearance.copy(light=it==1)
             render()
         }
         row("Home layout",listOf("Standard","Wide"),if(appearance.wide)1 else 0){
@@ -1143,6 +1170,8 @@ class MainActivity:Activity(){
                 put("noGPS",(it==0).toString())
                 if(it==0){
                     gpsStop()
+                    daylightMinute=-1
+                    refreshDaylight()
                     suggestion=null
                     if(!hasObdSpeed())trip.pause()
                     history.forEach{sample->sample[0]=Double.NaN}
@@ -1158,6 +1187,27 @@ class MainActivity:Activity(){
             }
         }else toggle("GPS suggested gear","hideSuggestion",listOf("On","Off"))
         if(!on("noGPS") || enabled){
+            val unit=if(on("mph")).621371 else 1.0
+            val limit=(warningLimit*unit).roundToInt()
+            row("Speed warning",listOf("Off","− 5",if(limit==0)"Set limit" else "$limit "+units[0],"+ 5"),if(limit==0)0 else 2){
+                if(it==2){
+                    val picker=NumberPicker(widgetContext).apply{
+                        minValue=5
+                        maxValue=if(on("mph"))125 else 200
+                        value=if(limit>0)limit else if(on("mph"))50 else 80
+                        wrapSelectorWheel=false
+                        descendantFocusability=ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                    }
+                    dialogBuilder().setTitle("Red speed warning above ("+units[0]+")")
+                        .setView(picker).setNegativeButton("Cancel",null)
+                        .setPositiveButton("Save"){_,_->put("warningKmh",(picker.value/unit).toString());render()}.show()
+                }else{
+                    val next=if(it==0)0 else ((if(limit==0)if(on("mph"))50 else 80 else limit)+(it-2)*5)
+                        .coerceIn(5,if(on("mph"))125 else 200)
+                    put("warningKmh",(next/unit).toString())
+                    render()
+                }
+            }
             row("Live road motion",listOf("Adaptive","Off","5 speeds"),if(on("still"))1 else 0){
                 if(it==2)go("Road motion") else {put("still",(it==1).toString());render()}
             }
@@ -1216,11 +1266,6 @@ class MainActivity:Activity(){
         row("3D renderer",listOf("Auto · GPU","Software"),if(on("software"))1 else 0){
             put("software",(it==1).toString())
             CarView.trim()
-            render()
-        }
-        row("Vehicle view",listOf("Interactive 3D","Fixed side"),if(on("lite"))1 else 0){
-            put("lite",(it==1).toString())
-            if(it==1)put("manualRoad","false")
             render()
         }
         row(if(enabled)"Floating gauge" else "Floating clock",listOf("Off","On"),if(on("overlay"))1 else 0){
@@ -1422,6 +1467,8 @@ class MainActivity:Activity(){
     private val tick=object:Runnable{
         override fun run(){
             if(!visible)return
+            if(refreshDaylight())render()
+            if(cleaning!=null && roadSpeed()>=1.0)cleaning?.dismiss()
             if(mode=="Simulator")pulse()
             else if(!live)updates.forEach{it()}
             else if(lastData>0 && SystemClock.elapsedRealtime()-lastData>3500 && data.any{it.isFinite()}){

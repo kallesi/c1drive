@@ -36,8 +36,8 @@ private class DesktopInk(val g:Graphics2D):SceneInk {
 private fun drawCar(g:Graphics2D,model:BufferedImage,pose:Pose){
     g.translate(545,0);g.scale(-1.0,1.0)
     val ground=g.create() as Graphics2D
-    val k=pose.projection(545,318).toDouble()
-    ground.translate(272.5,159+k*.69*cos(pose.pitch))
+    val k=pose.projection(545,365).toDouble()
+    ground.translate(272.5,182.5+k*.69*cos(pose.pitch))
     ground.scale(k,k*max(.075f,sin(pose.pitch)))
     ground.rotate(pose.yaw.toDouble())
     fun contact(x:Double,z:Double,w:Double,h:Double,alpha:Int){
@@ -55,7 +55,7 @@ private fun drawCar(g:Graphics2D,model:BufferedImage,pose:Pose){
         contact(1.104,.697*side,.36,.25,205)
     }
     ground.dispose()
-    g.drawImage(model,0,0,545,318,null)
+    g.drawImage(model,0,0,545,365,null)
 }
 
 fun main(args:Array<String>){
@@ -63,20 +63,20 @@ fun main(args:Array<String>){
     val renderer=Rasterizer{File("native/app/src/main/assets",it).inputStream()}
     val wheel=BufferedImage(WheelPlane.SIZE,WheelPlane.SIZE,BufferedImage.TYPE_INT_ARGB)
     wheel.setRGB(0,0,wheel.width,wheel.height,WheelPlane.pixels,0,wheel.width)
-    val road=DriveScene(545,318,"light" in args.drop(3))
+    val road=DriveScene(545,365,"light" in args.drop(3))
     val now=Calendar.getInstance().apply{set(Calendar.HOUR_OF_DAY,args[1].toInt());set(Calendar.MINUTE,args[2].toInt())}
     val sun=skyAt(now,null,null)
     for(orbit in if("drive" in args.drop(3))listOf(false) else listOf(false,true)){
         val tag=if(orbit)"orbit" else "drive"
         val plate=ImageIO.read(File(dir,if(orbit)"sceneplate1.png" else "sceneplate0.png"))
         val count=if(orbit)125 else 160
-        val car=BufferedImage(1090,636,BufferedImage.TYPE_INT_ARGB)
+        val car=BufferedImage(1090,730,BufferedImage.TYPE_INT_ARGB)
         for(i in 0 until count){
             val angle=2*PI*i/count
             val pose=Pose(if(orbit)(DRIVE_YAW+.58*sin(angle)).toFloat() else DRIVE_YAW,
                 if(orbit)(DRIVE_PITCH+.09*sin(angle*2)).toFloat() else DRIVE_PITCH,
                 "C1","5",0xff328aff.toInt(),driving=!orbit)
-            if(i==0 || orbit)car.setRGB(0,0,1090,636,renderer.draw(pose,1090,636),0,1090)
+            if(i==0 || orbit)car.setRGB(0,0,1090,730,renderer.draw(pose,1090,730),0,1090)
             val image=BufferedImage(1024,600,BufferedImage.TYPE_INT_RGB)
             val g=image.createGraphics()
             g.drawImage(plate,0,0,null)
@@ -84,11 +84,11 @@ fun main(args:Array<String>){
             g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_PURE)
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR)
             g.translate(227,49)
-            g.clipRect(0,0,545,311)
+            g.clipRect(0,0,545,365)
             if(!orbit)road.draw(DesktopInk(g),96.0*i/count,sun)
             val view=g.transform
             drawCar(g,car,pose)
-            val plane=WheelPlane(545,318,pose)
+            val plane=WheelPlane(545,365,pose)
             if(plane.opacity>0f){
                 g.composite=java.awt.AlphaComposite.SrcOver.derive(plane.opacity)
                 fun rim(x:Float,y:Float){

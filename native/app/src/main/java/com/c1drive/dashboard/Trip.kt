@@ -1,5 +1,6 @@
 package com.c1drive.dashboard
 
+import kotlin.math.roundToInt
 /** Only totals are persisted. Samples use monotonic time and SI units. */
 class Trip(var meters:Double=0.0,var movingMs:Long=0,var peak:Double=0.0){
     var speed=Double.NaN
@@ -65,4 +66,11 @@ fun fixQuality(age:Long,accuracy:Float?,speed:Float?,speedError:Float?):FixQuali
     speed==null -> FixQuality.POSITION
     speed !in 0f..70f || (speedError!=null && speedError !in 0f..3f) -> FixQuality.UNSTABLE
     else -> FixQuality.READY
+}
+
+/** Compare the same rounded units shown on the dashboard and in preferences. */
+internal fun overLimit(kmh:Double,limitKmh:Double,mph:Boolean):Boolean {
+    if(!kmh.isFinite() || !limitKmh.isFinite() || limitKmh<=0)return false
+    val factor=if(mph).621371 else 1.0
+    return (kmh*factor).roundToInt()>(limitKmh*factor).roundToInt()
 }

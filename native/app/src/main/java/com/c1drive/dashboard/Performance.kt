@@ -48,3 +48,9 @@ internal class Presentation<T:Any>{
         return pending.also{pending=null}
     }
 }
+
+internal fun orbitPose(start:Pose,dx:Float,dy:Float)=start.copy(
+    yaw=start.yaw-dx*.011f,
+    pitch=(start.pitch+dy*.008f).coerceIn(.03f,1.565f),
+    driving=false
+)
