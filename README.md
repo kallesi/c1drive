@@ -1,4 +1,4 @@
-# C1 Drive 2.5.1
+# C1 Drive 2.6.0
 
 I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive**. It started with my own Citroën C1 and a simple goal of making an aftermarket Android screen feel like it came with the car.
 
@@ -6,7 +6,7 @@ I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive*
 
 C1 Drive is a native Kotlin home screen and OBD2 dashboard for Android 6+ head units. The launcher works offline with no adapter, account or Bluetooth connection. The app requests no internet permission.
 
-[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.5.1/C1-Drive-2.5.1.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.5.1)
+[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.6.0/C1-Drive-2.6.0.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.6.0)
 
 ![Citroën C1 offline home](docs/screenshots/native-home.png)
 
@@ -15,6 +15,17 @@ C1 Drive is a native Kotlin home screen and OBD2 dashboard for Android 6+ head u
 The status strip is read-only so Android can use the top edge. Controls, Settings and Prefs are in the bottom dock. **Prefs → Appearance** switches the whole launcher between **Light** and **Dark**. Select **Standard** or **Wide** separately under **Prefs → Home layout**. Upgrading keeps your old selection. New installations start in Dark. With diagnostics off, Dark and Light center the car on a softly lit background between GPS speed and trip totals. Long-press any of the three dock shortcuts to change its app, or use **Prefs → Dock apps**. The optional CarPlay or Android Auto button has its own assignment. Drag the 3D car to inspect it while parked. Release to return to the front three-quarter driving view. **Wide** retains the original panoramic layout.
 
 Turning on **Prefs → OBD2 diagnostics** restores the split dashboard in Dark and Light. Connecting an adapter or starting the simulator replaces the trip panel with live readings. Preferences, Controls, Apps, trips, diagnostics, dialogs and the floating overlay follow the selected appearance. The **Settings** shortcut opens Android system settings, which use the radio’s own theme.
+
+## Advanced mode
+
+Turn on **Prefs → Advanced mode** to reveal three controls. **Dashboard visual** selects the brand logo and model name or the interactive 3D car. Logo mode skips the 3D renderer, road and wheels. **Drag to rotate** locks or unlocks the 3D camera. **Dashboard media** hides playback controls on Drive while keeping them available in Controls. Turn Advanced mode off to restore the normal dashboard. The overrides are saved for next time. Location and OBD2 stay separate, so changing appearance never starts either service.
+
+| Logo | Interactive car |
+| --- | --- |
+| ![Logo dashboard](docs/screenshots/package-basic.png) | ![3D dashboard](docs/screenshots/package-car.png) |
+| ![Logo and demo readings](docs/screenshots/package-manual.png) | ![3D and demo readings](docs/screenshots/package-both.png) |
+
+These are presentation preferences. Commercial use still requires a separate licence.
 
 ## Offline display controls
 

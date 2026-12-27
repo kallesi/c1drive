@@ -85,6 +85,7 @@ class MainActivity:Activity(){
     private val names=listOf("Speed","Engine speed","Coolant","Battery","Load","Throttle","Intake","Short trim","Long trim")
     private val units get()=listOf(if(on("mph"))"mph" else "km/h","rpm","°C","V","%","%","°C","%","%")
     private val diagnostics get()=Diagnostics(prefs.getString("diagnostics",null))
+    private val features get()=DashboardFeatures(on("advanced"),on("logoOnly"),on("lockOrbit"),on("hideMedia"))
     private val enabled get()=on("diagnostics")
     private val live get()=enabled && mode!="Offline"
 
@@ -141,7 +142,8 @@ class MainActivity:Activity(){
         root.addOnLayoutChangeListener { _,l,t,r,b,ol,ot,or,ob ->
             if(r-l!=or-ol || b-t!=ob-ot){
                 sx=(r-l)/1024f;sy=(b-t)/600f
-                render()
+                // Add children after the initial layout pass so a static dashboard draws immediately.
+                root.post { render() }
             }
         }
         if(diagnostics.reconnect(on("auto"),get("mode"),get("address")))
@@ -308,6 +310,7 @@ class MainActivity:Activity(){
         if(page=="Drive")updates.forEach{it()} else render()
     }
     private fun sceneButtons(wide:Boolean){
+        if(!features.model)return
         val road=on("manualRoad")
         val x=if(wide)44 else 808
         txt("SCENE",x,if(wide)242 else 126,160,29,14,secondary,true).letterSpacing=.15f
@@ -356,9 +359,11 @@ class MainActivity:Activity(){
         vehicleView(0,false,hero=true)
         val divider=if(day)0x20121c34 else 0x20ffffff
         if(manualScene)sceneClock() else showroomReadings(divider)
+        if(features.media){
         place(View(this).apply{setBackgroundColor(if(day)0xeef9fafc.toInt() else 0xef14171c.toInt())},0,418,1024,87)
         place(View(this).apply{setBackgroundColor(divider)},0,418,1024,1)
         music(57,420,944,true,integrated=true)
+        }
         dock()
     }
 
@@ -407,8 +412,8 @@ class MainActivity:Activity(){
         root.setBackgroundColor(if(day)0xffe1e6f0.toInt() else 0xff080d15.toInt())
         val useShowroom=!live && (!enabled || manualScene)
         if(useShowroom)showroom()
-        place(ImageView(this).apply{setImageBitmap(emblem(logo));contentDescription=brand},26,9,47,38)
-        txt(brand,85,0,254,56,17,ink,true).letterSpacing=.09f
+        if(features.model)place(ImageView(this).apply{setImageBitmap(emblem(logo));contentDescription=brand},26,9,47,38)
+        if(features.model)txt(brand,85,0,254,56,17,ink,true).letterSpacing=.09f
         if(useShowroom)return
         // Read-only header leaves the system shade gesture unobstructed.
         val link=txt("",523,0,462,56,15,secondary,true,Gravity.RIGHT)
@@ -423,7 +428,7 @@ class MainActivity:Activity(){
         val source=txt("",95,130,270,30,15,secondary,true,Gravity.CENTER)
         button(View(this).also{place(it,96,86,268,72)}){if(!precise && !on("noGPS") && !live)askGPS() else go("Trip")}
         vehicleView(0,true)
-        music(12,420,436,true)
+        if(features.media)music(12,420,436,true)
         panel(458,56,554,438,surface,18)
         val time=txt("",490,75,480,if(live)47 else 87,if(live)30 else 76,ink)
         time.typeface=Typeface.create("sans-serif-light",0)
@@ -596,8 +601,8 @@ class MainActivity:Activity(){
             intArrayOf(tint(0xffe6eefb.toInt(),tone,.08f),0xffe6e9ef.toInt())
             else intArrayOf(tint(tone,night,.78f),night))
         dock()
-        place(ImageView(this).apply{setImageBitmap(emblem(logo));contentDescription=brand},28,17,71,60)
-        txt(if(page=="Drive")brand else page,115,17,285,60,22,ink,true).letterSpacing=.07f
+        if(page!="Drive" || features.model)place(ImageView(this).apply{setImageBitmap(emblem(logo));contentDescription=brand},28,17,71,60)
+        if(page!="Drive" || features.model)txt(if(page=="Drive")brand else page,115,17,285,60,22,ink,true).letterSpacing=.07f
         val statusBar=txt("",444,22,540,50,15,secondary,true,Gravity.RIGHT)
         updates.add{
             val alert=when{
@@ -645,7 +650,7 @@ class MainActivity:Activity(){
                     distance.text=distanceLabel()
                 }
             }
-            music(44,369,342)
+            if(features.media)music(44,369,342)
             var shown=""
             updates.add{
                 val now=clock()
@@ -692,6 +697,22 @@ class MainActivity:Activity(){
     }
     private fun vehicleView(x:Int,compact:Boolean,hero:Boolean=false){
         val offset=if(live)307 else 326
+        val display=features
+        if(!display.model){
+            // No renderer, GL surface, motion loop or gesture recognizer in logo mode.
+            val centerX=when { compact->230; hero && manualScene->633; hero->507; else->x+offset+281 }
+            val centerY=when { compact->274; hero && !display.media->260; hero->223; live->229; else->267 }
+            val size=if(compact)114 else 163
+            val (resource,title)=when(vehicle){
+                "107" -> R.drawable.peugeot to "PEUGEOT 107"
+                "Aygo" -> R.drawable.toyota to "TOYOTA AYGO"
+                else -> R.drawable.citroen to "CITROËN C1"
+            }
+            place(ImageView(this).apply{setImageBitmap(emblem(resource))},
+                centerX-size/2,centerY-size/2-22,size,size)
+            txt(title,centerX-170,centerY+size/2-12,340,43,if(compact)19 else 25,ink,true,Gravity.CENTER).letterSpacing=.15f
+            return
+        }
         val manual=manualScene
         val road=DriveRoad(this,if(manual)Motion() else motion,day)
         val model=CarView(this)
@@ -712,6 +733,7 @@ class MainActivity:Activity(){
             val speed=if(visible)sceneSpeed(roadSpeed(),manual,on("manualRoad"),roadLevel,on("still")) else 0.0
             road.update(speed,solarLat,solarLon)
         }
+        if(!display.orbit)return
         val slop=ViewConfiguration.get(this).scaledTouchSlop
         var start=home
         var x0=0f
@@ -1162,6 +1184,16 @@ class MainActivity:Activity(){
             put("format",if(appearance.wide)"Wide" else "Standard")
             render()
         }
+        toggle("Advanced mode","advanced")
+        if(features.advanced){
+            row("Dashboard visual",listOf("Brand logo","3D car"),if(features.model)1 else 0){
+                put("logoOnly",(it==0).toString())
+                if(it==0)CarView.trim()
+                render()
+            }
+            if(features.model)toggle("Drag to rotate","lockOrbit",listOf("On","Off"))
+            toggle("Dashboard media","hideMedia",listOf("On","Off"))
+        }
         row("OBD2 diagnostics",listOf("Off","On"),if(enabled)1 else 0){setDiagnostics(it==1)}
         row("GPS",listOf("Off","Automatic","Check GPS"),if(on("noGPS"))0 else 1){
             if(it==2){
@@ -1180,12 +1212,12 @@ class MainActivity:Activity(){
                 render()
             }
         }
-        if(on("noGPS")){
+        if(on("noGPS") && features.model){
             row("Offline scene",listOf("Static","Road"),if(on("manualRoad"))1 else 0){chooseScene(it==1)}
             if(on("manualRoad"))row("Road pace",(1..5).map{it.toString()},roadLevel-1){
                 put("roadLevel",(it+1).toString());render()
             }
-        }else toggle("GPS suggested gear","hideSuggestion",listOf("On","Off"))
+        }else if(!on("noGPS"))toggle("GPS suggested gear","hideSuggestion",listOf("On","Off"))
         if(!on("noGPS") || enabled){
             val unit=if(on("mph")).621371 else 1.0
             val limit=(warningLimit*unit).roundToInt()
@@ -1208,7 +1240,7 @@ class MainActivity:Activity(){
                     render()
                 }
             }
-            row("Live road motion",listOf("Adaptive","Off","5 speeds"),if(on("still"))1 else 0){
+            if(features.model)row("Live road motion",listOf("Adaptive","Off","5 speeds"),if(on("still"))1 else 0){
                 if(it==2)go("Road motion") else {put("still",(it==1).toString());render()}
             }
         }
@@ -1256,14 +1288,14 @@ class MainActivity:Activity(){
         row("Vehicle",listOf("Citroën C1","Toyota Aygo","Peugeot 107"),listOf("C1","Aygo","107").indexOf(vehicle)){
             put("vehicle",listOf("C1","Aygo","107")[it]);render()
         }
-        row("Body style",listOf("3 doors","5 doors"),if(doors=="5")1 else 0){put("doors",if(it==1)"5" else "3");render()}
+        if(features.model)row("Body style",listOf("3 doors","5 doors"),if(doors=="5")1 else 0){put("doors",if(it==1)"5" else "3");render()}
         row("Paint",palette.map{""},palette.indexOf(get("paint","#328AFF")),palette){put("paint",palette[it]);render()}
         row("Background",listOf("Match car","Independent"),if(get("theme")=="")0 else 1){
             put("theme",if(it==0)"" else get("paint","#328AFF"));render()
         }
         row("Theme color",palette.map{""},palette.indexOf(get("theme")),palette){put("theme",palette[it]);render()}
         if(!manualScene || enabled)toggle("Speed units","mph",listOf("km/h","mph"))
-        row("3D renderer",listOf("Auto · GPU","Software"),if(on("software"))1 else 0){
+        if(features.model)row("3D renderer",listOf("Auto · GPU","Software"),if(on("software"))1 else 0){
             put("software",(it==1).toString())
             CarView.trim()
             render()
