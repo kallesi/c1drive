@@ -5,6 +5,10 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.view.View
+import android.view.TextureView
+import android.view.Surface
+import android.graphics.SurfaceTexture
+import android.widget.FrameLayout
 import android.animation.ValueAnimator
 import android.view.Choreographer
 import android.util.LruCache
@@ -17,22 +21,22 @@ import kotlin.math.*
 
 
 // Only the latest drag position is queued. No rendering loop while idle.
-class CarView(context: android.content.Context) : View(context) {
+class CarView(context: android.content.Context) : FrameLayout(context) {
     companion object {
         private val worker = Executors.newSingleThreadExecutor()
         private var renderer: Rasterizer? = null
-        private data class Key(val pose:Pose,val width:Int,val height:Int,val dragging:Boolean,val software:Boolean)
+        private data class Key(val pose:Pose,val width:Int,val height:Int,val dragging:Boolean)
         private data class Frame(val key:Key,val body:Bitmap)
         private val frames=object:LruCache<Key,Frame>(5*1024*1024){
             override fun sizeOf(key:Key,value:Frame)=value.body.allocationByteCount
         }
         fun trim(){
             frames.evictAll()
-            worker.execute{renderer=null;NativeCar.clear()}
+            worker.execute{renderer=null}
         }
         private val main=Handler(Looper.getMainLooper())
     }
-    private val software=context.getSharedPreferences("drive2",0).getString("software","false")=="true"
+    private var software=context.getSharedPreferences("drive2",0).getString("software","false")=="true"
     private val limits=context.renderBudget()
     private var preview=limits.preview
     private var animator:ValueAnimator?=null
@@ -78,12 +82,116 @@ class CarView(context: android.content.Context) : View(context) {
     }
     private var pose: Pose? = null
     private var frame: Frame? = null
-    internal val displayedPose get()=frame?.key?.pose
+    private var presented:Key?=null
+    internal val displayedPose get()=presented?.pose ?: frame?.key?.pose
     private var busy = false
     private var dragging = false
     private val filter = Paint(Paint.FILTER_BITMAP_FLAG)
     internal var onFrameReady:(()->Unit)?=null
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
+
+    private var window:Output?=null
+    private var texture:TextureView?=null
+
+    init {
+        setWillNotDraw(false)
+        if(!software){
+            val layer=TextureView(context)
+            texture=layer
+            layer.isOpaque=false
+            layer.surfaceTextureListener=object:TextureView.SurfaceTextureListener {
+                override fun onSurfaceTextureAvailable(surface:SurfaceTexture,w:Int,h:Int){
+                    window=Output(surface)
+                    render()
+                }
+                override fun onSurfaceTextureSizeChanged(surface:SurfaceTexture,w:Int,h:Int){
+                    presented=null
+                    render()
+                }
+                override fun onSurfaceTextureUpdated(surface:SurfaceTexture){
+                    val output=window ?: return
+                    // TextureView can notify before RenderThread advances the surface timestamp.
+                    if(output.surface===surface)output.updated()
+                }
+                override fun onSurfaceTextureDestroyed(surface:SurfaceTexture):Boolean {
+                    val output=window ?: return true
+                    if(output.surface!==surface)return true
+                    window=null
+                    presented=null
+                    busy=false
+                    output.dispose()
+                    return false // Release the texture only after EGL disconnects.
+                }
+            }
+            addView(layer,LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT))
+        }
+    }
+
+    override fun onWindowVisibilityChanged(visibility:Int){
+        super.onWindowVisibilityChanged(visibility)
+        window?.watch(visibility==VISIBLE)
+    }
+
+    private fun fallback(){
+        if(software)return
+        android.util.Log.w("C1Render","Direct presentation unavailable; using software")
+        software=true
+        texture?.let{removeView(it)}
+        texture=null
+        busy=false
+        presented=null
+        onFrameReady?.invoke()
+        invalidate()
+        render()
+    }
+
+    private inner class Output(val surface:SurfaceTexture){
+        val native=NativeCar(Surface(surface))
+        val gate=Presentation<Key>()
+        private val timeout=Runnable{
+            if(window===this && gate.pending!=null && isShown && windowVisibility==VISIBLE)fallback()
+        }
+
+        fun watch(visible:Boolean){
+            main.removeCallbacks(timeout)
+            if(visible && gate.pending!=null)main.postDelayed(timeout,2500)
+        }
+
+        fun submit(key:Key){
+            gate.begin(key)
+            busy=true
+            val assets=context.applicationContext.assets
+            worker.execute {
+                val ok=native.submit(assets,key.pose,key.width,key.height)
+                main.post{
+                    if(window!==this@Output)return@post
+                    if(!ok)fallback()
+                    else {
+                        watch(windowVisibility==VISIBLE)
+                        accept(gate.swapComplete())
+                    }
+                }
+            }
+        }
+
+        fun updated()=accept(gate.textureUpdated())
+        private fun accept(key:Key?){
+            if(key==null)return
+            main.removeCallbacks(timeout)
+            if(presented==null)android.util.Log.i("C1Render","First direct frame acknowledged")
+            presented=key
+            busy=false
+            invalidate()
+            onFrameReady?.invoke()
+            if(key.pose!=pose || key.dragging!=dragging || key.width!=width || key.height!=height)schedule()
+        }
+        fun dispose(){
+            main.removeCallbacks(timeout)
+            worker.execute{
+                try {native.close()} finally {surface.release()}
+            }
+        }
+    }
 
     fun request(next: Pose, moving:Boolean=false) {
         animator?.cancel()
@@ -92,9 +200,13 @@ class CarView(context: android.content.Context) : View(context) {
         if(moving)schedule() else render()
     }
 
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) = render()
+    override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){
+        super.onSizeChanged(w,h,oldw,oldh)
+        if(software)render()
+    }
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        if(!software && !isHardwareAccelerated)fallback()
         render()
     }
 
@@ -106,7 +218,12 @@ class CarView(context: android.content.Context) : View(context) {
         val w = width
         val h = height
         if (busy || w < 1 || h < 1 || !isAttachedToWindow) return
-        val key=Key(state,w,h,dragging,software)
+        val key=Key(state,w,h,dragging)
+        if(!software){
+            val output=window ?: return
+            if(presented!=key)output.submit(key)
+            return
+        }
         if(frame?.key==key)return
         frames.get(key)?.let{frame=it;invalidate();onFrameReady?.invoke();return}
         busy = true
@@ -115,7 +232,6 @@ class CarView(context: android.content.Context) : View(context) {
         worker.execute {
             val started=System.nanoTime()
             fun bitmap(width:Int,height:Int):Bitmap{
-                if(!software)NativeCar.image(assets,state,width,height)?.let{return it}
                 if(renderer==null)android.util.Log.i("C1Render","Using Kotlin rasterizer")
                 val engine=renderer ?: Rasterizer{assets.open(it)}.also{renderer=it}
                 return engine.bitmap(state,width,height)
@@ -159,9 +275,8 @@ class CarView(context: android.content.Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
-        val shown = frame ?: return
-        val bitmap = shown.body
-        val pose = shown.key.pose
+        val pose=displayedPose ?: return
+        canvas.save()
         canvas.scale(-1f,1f,width/2f,0f)
         val k=pose.projection(width,height)
         val ground=height*.5f+k*.69f*cos(pose.pitch)
@@ -186,6 +301,7 @@ class CarView(context: android.content.Context) : View(context) {
             contact(1.104f,.697f*side,.36f,.25f,205)
         }
         canvas.restore()
-        canvas.drawBitmap(bitmap,null,Rect(0,0,width,height),filter)
+        frame?.let{canvas.drawBitmap(it.body,null,Rect(0,0,width,height),filter)}
+        canvas.restore()
     }
 }

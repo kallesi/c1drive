@@ -27,3 +27,24 @@ internal class FramePacer(private val limit:Int) {
         return true
     }
 }
+
+// A surface update and the return from eglSwapBuffers can arrive in either order.
+// Hold at most one submitted frame. A resized/replaced surface owns a new gate.
+internal class Presentation<T:Any>{
+    var pending:T?=null
+        private set
+    private var swapped=false
+    private var latched=false
+    fun begin(value:T){
+        check(pending==null)
+        pending=value
+        swapped=false
+        latched=false
+    }
+    fun swapComplete():T?{swapped=true;return takeReady()}
+    fun textureUpdated():T?{latched=true;return takeReady()}
+    private fun takeReady():T?{
+        if(!swapped || !latched)return null
+        return pending.also{pending=null}
+    }
+}

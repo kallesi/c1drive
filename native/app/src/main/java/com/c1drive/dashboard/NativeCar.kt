@@ -3,7 +3,7 @@ package com.c1drive.dashboard
 import android.app.ActivityManager
 import android.content.Context
 import android.content.res.AssetManager
-import android.graphics.Bitmap
+import android.view.Surface
 import android.util.Log
 
 internal fun Context.renderBudget():RenderBudget {
@@ -13,33 +13,39 @@ internal fun Context.renderBudget():RenderBudget {
     return budget(info.totalMem shr 20,manager.isLowRamDevice)
 }
 
-// All EGL operations, including teardown, run on the same worker.
-internal object NativeCar {
-    private var loaded=false
-    private var disabled=false
-    private external fun draw(assets:AssetManager,bitmap:Bitmap,model:Int,doors:Int,
+// Accessed only by the serial render worker. Each handle is scoped to one Surface.
+internal class NativeCar(private val target:Surface) {
+    private var handle=0L
+    private external fun open(surface:Surface):Long
+    private external fun present(handle:Long,assets:AssetManager,w:Int,h:Int,model:Int,doors:Int,
         paint:Int,yaw:Float,pitch:Float,projection:Float):Boolean
-    private external fun release()
+    private external fun release(handle:Long)
 
-    fun clear(){if(loaded)runCatching{release()}}
-    fun image(assets:AssetManager,pose:Pose,w:Int,h:Int):Bitmap? {
-        if(disabled)return null
-        try {
-            if(!loaded){
+    fun submit(assets:AssetManager,pose:Pose,w:Int,h:Int):Boolean {
+        if(!target.isValid)return false
+        return try {
+            if(handle==0L){
                 System.loadLibrary("c1render")
-                loaded=true
+                handle=open(target)
             }
             val model=when(pose.model){"Aygo"->2;"107"->3;else->1}
-            val target=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
-            if(draw(assets,target,model,if(pose.doors=="5")4 else 5,satin(pose.paint),
-                    pose.yaw,pose.pitch,pose.projection(w,h)))return target
-            target.recycle()
+            handle!=0L && present(handle,assets,w,h,model,if(pose.doors=="5")4 else 5,
+                satin(pose.paint),pose.yaw,pose.pitch,pose.projection(w,h))
         }catch(e:LinkageError){
             Log.w("C1Render","Native renderer unavailable",e)
+            false
+        }catch(e:RuntimeException){
+            Log.w("C1Render","Window unavailable",e)
+            false
         }
-        disabled=true
-        clear()
-        Log.w("C1Render","Switching to software rendering")
-        return null
+    }
+
+    fun close(){
+        try {
+            if(handle!=0L)release(handle)
+        }finally{
+            handle=0L
+            target.release()
+        }
     }
 }
