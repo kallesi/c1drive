@@ -75,7 +75,7 @@ class MainActivity:Activity(){
     private var rpmStamp=0L
     private var suggestion:Int?=null
     private val updates=mutableListOf<()->Unit>()
-    private data class App(val name:String,val id:String)
+    private data class App(val name:String,val id:String){ val glyph=appGlyph(name,id) }
     private var apps=listOf<App>()
     private val names=listOf("Speed","Engine speed","Coolant","Battery","Load","Throttle","Intake","Short trim","Long trim")
     private val units get()=listOf(if(on("mph"))"mph" else "km/h","rpm","°C","V","%","%","°C","%","%")
@@ -128,6 +128,7 @@ class MainActivity:Activity(){
     override fun onCreate(state:Bundle?){
         super.onCreate(state)
         migrate()
+        appearance=Appearance.restore(get("layout"),prefs.getString("appearance",null),prefs.getString("format",null))
         brightness()
         root=FrameLayout(this)
         setContentView(root)
@@ -193,37 +194,27 @@ class MainActivity:Activity(){
             leftMargin=(x*sx).roundToInt();topMargin=(y*sy).roundToInt()
         })
     }
-    private fun label(str:String,size:Int=16,col:Int=white,medium:Boolean=false)=TextView(this).apply{
+    private fun label(str:String,size:Int=16,col:Int=ink,medium:Boolean=false)=TextView(this).apply{
         text=str;setTextColor(col);gravity=Gravity.CENTER;includeFontPadding=false
         setTextSize(TypedValue.COMPLEX_UNIT_PX,scale*size)
         typeface=Typeface.create(if(medium)"sans-serif-medium" else "sans-serif",0)
         isSingleLine=true;ellipsize=android.text.TextUtils.TruncateAt.END
     }
-    private fun txt(str:String,x:Int,y:Int,w:Int,h:Int,size:Int,col:Int=white,medium:Boolean=false,align:Int=Gravity.LEFT):TextView{
+    private fun txt(str:String,x:Int,y:Int,w:Int,h:Int,size:Int,col:Int=ink,medium:Boolean=false,align:Int=Gravity.LEFT):TextView{
         val v=label(str,size,col,medium)
         v.gravity=align or Gravity.CENTER_VERTICAL
         place(v,x,y,w,h)
         return v
     }
-    private fun panel(x:Int,y:Int,w:Int,h:Int,c:Int=0xb0101c2a.toInt(),r:Int=22){
-        place(View(this).apply{background=box(c,r,0x24ffffff)},x,y,w,h)
+    private fun panel(x:Int,y:Int,w:Int,h:Int,c:Int=if(day)surface else 0xb0101c2a.toInt(),r:Int=22){
+        place(View(this).apply{background=box(c,r,if(day)0x1016243a else 0x24ffffff)},x,y,w,h)
     }
     private fun button(v:View,fill:Int=0,r:Int=18,act:()->Unit){
-        v.background=RippleDrawable(android.content.res.ColorStateList.valueOf(0x40ffffff),box(fill,r),box(white,r))
+        v.background=RippleDrawable(android.content.res.ColorStateList.valueOf(if(day)0x261455cb else 0x40ffffff),box(fill,r),box(white,r))
         v.setOnClickListener{act()}
     }
     private val primaryStyle get()=PrimaryStyle.restore(get("primaryStyle"),get("app0").isNotBlank())
-    private fun appIcon(i:Int,default:String,fg:Int):View{
-        val id=if(i==0)shortcut(0)?.id.orEmpty() else get("app$i")
-        if(id.isNotEmpty()){
-            val component=ComponentName.unflattenFromString(id)
-            if(component!=null){
-                val icon=runCatching{packageManager.getActivityIcon(component)}.getOrNull()
-                if(icon!=null)return ImageView(this).apply{setImageDrawable(icon)}
-            }
-        }
-        return Glyph(this,default,fg)
-    }
+    private fun appIcon(i:Int,default:String,fg:Int)=Glyph(this,shortcut(i)?.glyph ?: default,fg)
     private fun shortcut(i:Int):App?{
         val id=get("app$i")
         if(id!="")return apps.find{it.id==id || ComponentName.unflattenFromString(it.id)==ComponentName.unflattenFromString(id)}
@@ -255,10 +246,10 @@ class MainActivity:Activity(){
             return
         }
         val app=shortcut(i)?:return pick(i)
-        if(startApp(app) && i==0 && on("overlay"))gauge.show("#%06X".format(accent and 0xffffff),on("hours12"),enabled)
+        if(startApp(app) && i==0 && on("overlay"))gauge.show(highlight,on("hours12"),enabled,appearance)
     }
     private fun choose(title:String,choices:List<String>,action:(Int)->Unit){
-        AlertDialog.Builder(this).setTitle(title).setItems(choices.toTypedArray()){_,n->action(n)}.setNegativeButton("Cancel",null).show()
+        dialogBuilder().setTitle(title).setItems(choices.toTypedArray()){_,n->action(n)}.setNegativeButton("Cancel",null).show()
     }
     private fun pick(i:Int){
         require(i in 0..3)
@@ -268,12 +259,18 @@ class MainActivity:Activity(){
             put("app$i",choices.getOrNull(it-1)?.id?:"");render()
         }
     }
-    private val split get()=page=="Drive" && get("layout")!="Wide"
-    private val day get()=split && get("layout")=="Light"
-    private val ink get()=if(day)0xff162039.toInt() else white
-    private val secondary get()=if(day)0xff485771.toInt() else 0xffb5c3d6.toInt()
-    private val highlight get()=if(day)0xff1455cb.toInt() else accent
-    private val surface get()=if(day)0xfff6f8ff.toInt() else 0xff151c28.toInt()
+    private lateinit var appearance:Appearance
+    private val split get()=page=="Drive" && !appearance.wide
+    private val day get()=appearance.light
+    private val ink get()=appearance.text
+    private val secondary get()=appearance.secondary
+    private val highlight get()=appearance.highlight(accent)
+    private val onHighlight get()=appearance.selectedText
+    private val surface get()=appearance.surface
+    private val mutedButton get()=if(day)0x10132445 else 0x21ffffff
+    private val card get()=if(day)surface else 0x12ffffff
+    private val widgetContext:Context get()=if(day)ContextThemeWrapper(this,android.R.style.Theme_Material_Light) else this
+    private fun dialogBuilder()=AlertDialog.Builder(this,if(day)android.R.style.Theme_Material_Light_Dialog_Alert else android.R.style.Theme_Material_Dialog_Alert)
 
     private val manualScene get()=on("noGPS") && !live
     private val roadLevel get()=get("roadLevel","3").toIntOrNull()?.coerceIn(1,5)?:3
@@ -420,7 +417,7 @@ class MainActivity:Activity(){
                 else -> ""
             }
             link.text=if(!enabled)"" else listOf(if(live)mode else "OBD",alert.ifEmpty{status}).filter{it.isNotBlank()}.joinToString("   ·   ")
-            link.setTextColor(if(alert!="")warning else if(live)highlight else secondary)
+            link.setTextColor(if(alert!="")appearance.danger else if(live)highlight else secondary)
             speed.text=value(0)
             if(!live)showGuidance(source,units[0]+"  ·  "+speedLabel())
             val now=clock()
@@ -468,7 +465,7 @@ class MainActivity:Activity(){
                         showGuidance(source,units[0]+"  ·  "+hint.ifEmpty{speedLabel()},hint.isNotEmpty())
                     }
                     v.text=value(i)+" "+units[i]+tail
-                    v.setTextColor(if(i==2 && data[i]>100)warning else ink)
+                    v.setTextColor(if(i==2 && data[i]>100)appearance.danger else ink)
                 }
             }
         }
@@ -532,8 +529,7 @@ class MainActivity:Activity(){
             val selected=page==name
             val col=when{
                 selected -> highlight
-                name=="Faults" && !codes.isNullOrEmpty() -> warning
-                isShortcut -> secondary
+                name=="Faults" && !codes.isNullOrEmpty() -> appearance.danger
                 else -> ink
             }
             val row=LinearLayout(this).apply{
@@ -571,15 +567,17 @@ class MainActivity:Activity(){
             updates.forEach{it()}
             return
         }
-        root.setBackgroundColor(night)
+        root.setBackgroundColor(if(day)surface else night)
         if(page=="Drive"){
-            place(Showroom(this,tone,false,wide=true),0,0,1024,600)
+            place(Showroom(this,tone,day,wide=true),0,0,1024,600)
         }
-        else root.background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(tint(tone,night,.78f),night))
+        else root.background=GradientDrawable(GradientDrawable.Orientation.TL_BR,if(day)
+            intArrayOf(tint(0xffe6eefb.toInt(),tone,.08f),0xffe6e9ef.toInt())
+            else intArrayOf(tint(tone,night,.78f),night))
         dock()
         place(ImageView(this).apply{setImageBitmap(emblem(logo));contentDescription=brand},28,17,71,60)
-        txt(if(page=="Drive")brand else page,115,17,285,60,22,white,true).letterSpacing=.07f
-        val statusBar=txt("",444,22,540,50,15,pale,true,Gravity.RIGHT)
+        txt(if(page=="Drive")brand else page,115,17,285,60,22,ink,true).letterSpacing=.07f
+        val statusBar=txt("",444,22,540,50,15,secondary,true,Gravity.RIGHT)
         updates.add{
             val alert=when{
                 data[2]>100 -> "High coolant"
@@ -587,7 +585,7 @@ class MainActivity:Activity(){
                 else -> ""
             }
             statusBar.text=if(!enabled){if(page=="Drive")"" else clock()}else listOfNotNull(if((page!="Drive" || live) && alert=="")clock() else null,if(live)mode else "OBD",if(alert!="" || live && status=="Demo")"" else status,alert).filter{it.isNotBlank()}.joinToString("   ·   ")
-            statusBar.setTextColor(if(alert!="")warning else if(live)accent else pale)
+            statusBar.setTextColor(if(alert!="")appearance.danger else if(live)highlight else secondary)
         }
         when(page){
             "Drive"->dashboard()
@@ -608,16 +606,16 @@ class MainActivity:Activity(){
             val time=txt("",48,98,340,82,72)
             time.typeface=Typeface.create("sans-serif-light",0)
             time.letterSpacing=-.045f
-            val date=txt("",51,181,345,35,19,pale)
+            val date=txt("",51,181,345,35,19,secondary)
             val formatter=SimpleDateFormat("EEEE, d MMMM",Locale.US)
             if(manualScene)sceneButtons(true) else {
-                panel(44,231,342,99,0x880e1a29.toInt())
-                val speed=txt("",57,234,143,61,37,white,true,Gravity.CENTER)
-                val source=txt("",50,288,157,31,14,accent,true,Gravity.CENTER)
-                panel(211,250,1,61,0x55ffffff,0)
-                val distance=txt("",221,243,156,48,23,white,true,Gravity.CENTER)
-                txt("Trip  ›",221,289,156,29,15,pale,false,Gravity.CENTER)
-                val suggestionLabel=txt("",90,332,250,32,16,accent,true,Gravity.CENTER)
+                panel(44,231,342,99,if(day)surface else 0x880e1a29.toInt())
+                val speed=txt("",57,234,143,61,37,ink,true,Gravity.CENTER)
+                val source=txt("",50,288,157,31,14,highlight,true,Gravity.CENTER)
+                panel(211,250,1,61,if(day)0x2416243a else 0x55ffffff,0)
+                val distance=txt("",221,243,156,48,23,ink,true,Gravity.CENTER)
+                txt("Trip  ›",221,289,156,29,15,secondary,false,Gravity.CENTER)
+                val suggestionLabel=txt("",90,332,250,32,16,highlight,true,Gravity.CENTER)
                 button(View(this).also{place(it,44,231,342,99)}){go("Trip")}
                 updates.add{
                     speed.text=value(0)
@@ -636,17 +634,17 @@ class MainActivity:Activity(){
                     val suffix=now.indexOf(' ')
                     time.text=if(suffix<0)now else android.text.SpannableString(now).apply{
                         setSpan(android.text.style.RelativeSizeSpan(.34f),suffix,length,33)
-                        setSpan(android.text.style.ForegroundColorSpan(accent),suffix,length,33)
+                        setSpan(android.text.style.ForegroundColorSpan(highlight),suffix,length,33)
                     }
                 }
             }
         }else{
-            val arc=Chart(this,accent).apply{rpm=true}
+            val arc=Chart(this,highlight).apply{rpm=true;light=day}
             placeArc(arc,x+141,116,238,133)
             val arrow=shiftArrow(x+141,205,78,30)
-            val speed=txt("",x,157,282,96,78,white,false,Gravity.CENTER)
-            val detail=txt("",x,256,282,41,20,pale,true,Gravity.CENTER)
-            val rpm=txt("",x,298,282,40,18,accent,true,Gravity.CENTER)
+            val speed=txt("",x,157,282,96,78,ink,false,Gravity.CENTER)
+            val detail=txt("",x,256,282,41,20,secondary,true,Gravity.CENTER)
+            val rpm=txt("",x,298,282,40,18,highlight,true,Gravity.CENTER)
             speed.setOnClickListener{guide(0)};rpm.setOnClickListener{guide(1)}
             updates.add{
                 val gear=currentGear()
@@ -660,12 +658,12 @@ class MainActivity:Activity(){
             panel(x,389,856,94)
             for(i in 2..8){
                 val col=x+3+(i-2)*122
-                txt(names[i],col,396,120,31,15,pale,false,Gravity.CENTER)
-                val v=txt("",col,425,120,50,21,white,true,Gravity.CENTER)
+                txt(names[i],col,396,120,31,15,secondary,false,Gravity.CENTER)
+                val v=txt("",col,425,120,50,21,ink,true,Gravity.CENTER)
                 button(v){guide(i)}
                 updates.add{
                     v.text=value(i)+" "+units[i]
-                    v.setTextColor(if(i==2 && data[i]>100)warning else white)
+                    v.setTextColor(if(i==2 && data[i]>100)appearance.danger else ink)
                 }
             }
         }
@@ -720,7 +718,7 @@ class MainActivity:Activity(){
         val buttons=listOf("Side","Top","Chase","Reset")
         val y=if(hero)359 else if(compact)354 else if(live)328 else 417
         if(!on("lite")){
-            if(!compact && !hero)panel(x+offset+62,y,456,54,0x8807101d.toInt(),27)
+            if(!compact && !hero)panel(x+offset+62,y,456,54,if(day)surface else 0x8807101d.toInt(),27)
             val active=if(day)white else 0x29ffffff
             if(hero)place(View(this).apply{background=box(if(day)0x13000000 else 0x46000000,26)},311,y+1,380,51)
             buttons.forEachIndexed{i,name->
@@ -742,7 +740,7 @@ class MainActivity:Activity(){
                     updates.forEach{it()}
                 }
             }
-        }else button(txt("View 3D",if(hero)405 else if(compact)135 else x+offset+140,y,190,54,16,ink,true,Gravity.CENTER),0x55162332,26){put("lite","false");render()}
+        }else button(txt("View 3D",if(hero)405 else if(compact)135 else x+offset+140,y,190,54,16,ink,true,Gravity.CENTER),if(day)0x16162332 else 0x55162332,26){put("lite","false");render()}
     }
     private val player by lazy {Player(this){refreshMusic?.invoke()}}
     private var refreshMusic:(()->Unit)?=null
@@ -766,7 +764,7 @@ class MainActivity:Activity(){
         return quality.label
     }
     private fun checkGps(){
-        val dialog=AlertDialog.Builder(this).setTitle("GPS check")
+        val dialog=dialogBuilder().setTitle("GPS check")
             .setMessage("")
             .setPositiveButton("Done",null)
             .setNeutralButton("Retry",null)
@@ -907,19 +905,19 @@ class MainActivity:Activity(){
         val spec=motion
         fun save(m:Motion){put("bands",m.limits.joinToString(","));render()}
         val controls=left
-        txt("Start speed",controls,100,250,42,18,pale,true)
+        txt("Start speed",controls,100,250,42,18,secondary,true)
         spec.limits.forEachIndexed{i,limit->
             val y=150+i*64
-            txt("Level ${i+2}",controls,y,98,56,17,pale)
-            button(txt("−",controls+100,y,54,54,24,white,true,Gravity.CENTER),0x24ffffff){save(spec.adjust(i,-5))}
+            txt("Level ${i+2}",controls,y,98,56,17,secondary)
+            button(txt("−",controls+100,y,54,54,24,ink,true,Gravity.CENTER),mutedButton){save(spec.adjust(i,-5))}
             val boundary=if(on("mph"))(limit*.621371).roundToInt() else limit
-            txt("$boundary "+units[0],controls+154,y,112,54,17,accent,true,Gravity.CENTER)
-            button(txt("+",controls+266,y,54,54,24,white,true,Gravity.CENTER),0x24ffffff){save(spec.adjust(i,5))}
+            txt("$boundary "+units[0],controls+154,y,112,54,17,highlight,true,Gravity.CENTER)
+            button(txt("+",controls+266,y,54,54,24,ink,true,Gravity.CENTER),mutedButton){save(spec.adjust(i,5))}
         }
-        button(txt("Restore defaults",controls,421,230,54,16,white,true,Gravity.CENTER),0x25ffffff){save(Motion())}
-        val road=DriveRoad(this,spec,false)
+        button(txt("Restore defaults",controls,421,230,54,16,ink,true,Gravity.CENTER),mutedButton){save(Motion())}
+        val road=DriveRoad(this,spec,day)
         val stage=FrameLayout(this)
-        stage.addView(Showroom(this,tone,false),-1,-1)
+        stage.addView(Showroom(this,tone,day),-1,-1)
         stage.addView(road,-1,-1)
         val car=CarView(this)
         stage.addView(car,-1,-1)
@@ -927,11 +925,11 @@ class MainActivity:Activity(){
         place(stage,431,108,523,260)
         car.request(drivePose(vehicle,doors,paint))
         road.update(spec.preview(previewLevel),solarLat,solarLon)
-        txt("Preview only    ·    1 starts when moving",440,369,510,42,16,pale)
+        txt("Preview only    ·    1 starts when moving",440,369,510,42,16,secondary)
         for(i in 1..5){
             val active=i==previewLevel
-            button(txt("$i",440+(i-1)*101,417,91,57,20,if(active)night else white,true,Gravity.CENTER),
-                if(active)accent else 0x25ffffff){previewLevel=i;render()}
+            button(txt("$i",440+(i-1)*101,417,91,57,20,if(active)onHighlight else ink,true,Gravity.CENTER),
+                if(active)highlight else mutedButton){previewLevel=i;render()}
         }
     }
     private fun tripPage(){
@@ -940,8 +938,8 @@ class MainActivity:Activity(){
             val x=left+(i%3)*289
             val y=95+(i/3)*145
             panel(x,y,276,130)
-            txt(k,x+18,y+12,240,30,16,pale)
-            txt("",x+18,y+44,240,72,if(i==5)23 else 32,accent,true)
+            txt(k,x+18,y+12,240,30,16,secondary)
+            txt("",x+18,y+44,240,72,if(i==5)23 else 32,highlight,true)
         }
         updates.add{
             fun formatted(ms:Double)=(ms*(if(on("mph"))2.23694 else 3.6)).roundToInt().toString()+" "+units[0]
@@ -950,22 +948,22 @@ class MainActivity:Activity(){
                 formatted(trip.average),formatted(trip.peak),speedSource())
             views.forEachIndexed{i,v->v.text=values[i]}
         }
-        txt("Counts while C1 Drive is visible. Demo excluded.",left,388,540,38,16,pale)
-        if(!on("noGPS"))button(txt("GPS settings",left,430,185,52,16,white,true,Gravity.CENTER),0x25ffffff){
+        txt("Counts while C1 Drive is visible. Demo excluded.",left,388,540,38,16,secondary)
+        if(!on("noGPS"))button(txt("GPS settings",left,430,185,52,16,ink,true,Gravity.CENTER),mutedButton){
             if(!precise)askGPS() else {gpsStart();open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))}
         }
-        button(txt("Reset trip",left+658,416,198,62,18,night,true,Gravity.CENTER),accent){
-            AlertDialog.Builder(this).setTitle("Reset trip totals?").setNegativeButton("Cancel",null)
+        button(txt("Reset trip",left+658,416,198,62,18,onHighlight,true,Gravity.CENTER),highlight){
+            dialogBuilder().setTitle("Reset trip totals?").setNegativeButton("Cancel",null)
                 .setPositiveButton("Reset"){_,_->trip.reset();saveTrip();render()}.show()
         }
     }
     private fun music(x:Int,y:Int,w:Int,compact:Boolean=false,integrated:Boolean=false){
         if(!integrated){
         if(compact) panel(x,y,w,74,surface,18) else
-        panel(x,y,w,124,0xb5101c29.toInt(),24)
+        panel(x,y,w,124,if(day)surface else 0xb5101c29.toInt(),24)
         }
         val keySpace=if(integrated)84 else 59
-        val track=if(compact)txt("",x+22,y+6,w-3*keySpace-42,62,18,ink,true) else txt("",x+18,y+7,w-36,43,17,white,true)
+        val track=if(compact)txt("",x+22,y+6,w-3*keySpace-42,62,18,ink,true) else txt("",x+18,y+7,w-36,43,17,ink,true)
         val fallback=if(integrated)Glyph(this,"Media",highlight).also{place(it,37,442,30,30)} else null
         val cover=ImageView(this).apply{
             scaleType=ImageView.ScaleType.CENTER_CROP
@@ -981,7 +979,7 @@ class MainActivity:Activity(){
         val icons=keys.mapIndexed{i,k->
             val holder=FrameLayout(this)
             holder.contentDescription=listOf("Previous","Play or pause","Next")[i]
-            button(holder,if(integrated)0 else if(i==1)accent else if(compact)0 else 0x14ffffff,32){player.key(k)}
+            button(holder,if(integrated)0 else if(i==1)highlight else if(compact)0 else mutedButton,32){player.key(k)}
             if(compact)place(holder,x+w-keySpace*(3-i)-10,y+10,keySpace-5,54) else place(holder,x+w*(2*i+1)/6-35,y+53,70,58)
             holder
         }
@@ -999,7 +997,7 @@ class MainActivity:Activity(){
                     val glyph=listOf("Previous",if(player.playing)"Pause" else "Play","Next")[i]
                     holder.removeAllViews()
                     val iconSize=dp(if(integrated && i==1)32 else 26)
-                    holder.addView(Glyph(this,glyph,if(i==1 && !integrated)night else ink),FrameLayout.LayoutParams(iconSize,iconSize,Gravity.CENTER))
+                    holder.addView(Glyph(this,glyph,if(i==1 && !integrated)onHighlight else ink),FrameLayout.LayoutParams(iconSize,iconSize,Gravity.CENTER))
                 }
             }
         }
@@ -1015,10 +1013,10 @@ class MainActivity:Activity(){
         val audio=getSystemService(android.media.AudioManager::class.java)
         panel(410,100,562,124)
         fun slider(y:Int,title:String,maximum:Int,n:Int,set:(Int)->Unit){
-            txt(title,430,y,148,55,17,white,true)
-            val bar=SeekBar(this).apply{
+            txt(title,430,y,148,55,17,ink,true)
+            val bar=SeekBar(widgetContext).apply{
                 max=maximum;progress=n
-                progressTintList=android.content.res.ColorStateList.valueOf(accent)
+                progressTintList=android.content.res.ColorStateList.valueOf(highlight)
                 thumbTintList=progressTintList
                 setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
                     override fun onProgressChanged(view:SeekBar,v:Int,user:Boolean){if(user)set(v)}
@@ -1035,30 +1033,30 @@ class MainActivity:Activity(){
         slider(162,"Brightness",100,if(current<0)60 else (current*100).toInt()){
             put("light",(it.coerceAtLeast(5)/100f).toString());put("dim","false");brightness()
         }
-        val actions=listOf("Trip","Wi-Fi","Bluetooth",if(on("dim"))"Day" else "Night","OBD","Track info")
+        val actions=listOf("Trip","Wi-Fi","Bluetooth",if(on("dim"))"Restore brightness" else "Dim screen","OBD","Track info")
         val shown=actions.filter{(enabled || it!="OBD") && (!manualScene || it!="Trip")}
         shown.forEachIndexed{i,name->
             val columns=(shown.size+1)/2
             val row=i/columns
             val step=930/if(row==0)columns else shown.size-columns
-            button(txt(name,52+i%columns*step,246+row*88,step-10,76,17,night,true,Gravity.CENTER),accent){
+            button(txt(name,52+i%columns*step,246+row*88,step-10,76,17,onHighlight,true,Gravity.CENTER),highlight){
                 when(actions.indexOf(name)){
                     0->go("Trip")
                     1->open(Intent(Settings.ACTION_WIFI_SETTINGS))
                     2->open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
                     3->{put("dim",(!on("dim")).toString());brightness();render()}
                     4->sources()
-                    else->AlertDialog.Builder(this).setTitle("Show track information?")
+                    else->dialogBuilder().setTitle("Show track information?")
                         .setMessage("Android requires notification access for media sessions. This optional permission is broad. C1 Drive uses only media session information, including album art when shared by your Bluetooth player. Playback keys work without it.")
                         .setNegativeButton("Cancel",null).setPositiveButton("Open settings"){_,_->open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}.show()
                 }
             }
         }
-        txt("Brightness applies to C1 Drive.",52,424,920,49,16,pale)
+        txt("Brightness applies to C1 Drive.",52,424,920,49,16,secondary)
     }
 
     private fun drawer(){
-        val grid=GridView(this).apply{
+        val grid=GridView(widgetContext).apply{
             numColumns=6;verticalSpacing=dp(8);horizontalSpacing=dp(7)
             adapter=object:BaseAdapter(){
                 override fun getCount()=apps.size
@@ -1069,11 +1067,11 @@ class MainActivity:Activity(){
                     val row=(old as? LinearLayout)?:LinearLayout(this@MainActivity).apply{
                         orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER
                         layoutParams=AbsListView.LayoutParams(-1,(118*sy).toInt())
-                        background=box(0x15ffffff)
-                        addView(ImageView(context),dp(54),dp(54))
+                        background=box(if(day)surface else 0x15ffffff)
+                        addView(Glyph(context,a.glyph,ink),dp(40),dp(40))
                         addView(label("",15).apply{setPadding(dp(6),dp(8),dp(6),0)},-1,-2)
                     }
-                    (row.getChildAt(0) as ImageView).setImageDrawable(runCatching{packageManager.getActivityIcon(ComponentName.unflattenFromString(a.id)!!)}.getOrNull())
+                    (row.getChildAt(0) as Glyph).bind(a.glyph)
                     (row.getChildAt(1) as TextView).text=a.name
                     return row
                 }
@@ -1084,7 +1082,7 @@ class MainActivity:Activity(){
     }
     private var scrollY=0
     private fun preferences(){
-        val scroll=ScrollView(this)
+        val scroll=ScrollView(widgetContext)
         val stack=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         scroll.addView(stack)
         place(scroll,left,85,856,398)
@@ -1094,16 +1092,20 @@ class MainActivity:Activity(){
         fun row(title:String,options:List<String>,selected:Int=-1,colors:List<String>?=null,act:(Int)->Unit){
             val bar=LinearLayout(this).apply{
                 gravity=Gravity.CENTER_VERTICAL;setPadding(dp(18),dp(6),dp(8),dp(6))
-                background=box(0x12ffffff,17)
+                background=box(card,17)
             }
             val lp=LinearLayout.LayoutParams(-1,dp(65)).apply{bottomMargin=dp(7)}
             stack.addView(bar,lp)
-            bar.addView(label(title,17,white,true).apply{gravity=Gravity.CENTER_VERTICAL},dp(213),-1)
+            bar.addView(label(title,17,ink,true).apply{gravity=Gravity.CENTER_VERTICAL},dp(213),-1)
             options.forEachIndexed{i,name->
                 val active=i==selected
-                val fill=colors?.get(i)?.let{Color.parseColor(it)} ?: if(active)accent else 0x11ffffff
-                val v=label(if(colors!=null && active)"✓" else name,if(colors==null)15 else 23,
-                    if(colors!=null && (Color.red(fill)*3+Color.green(fill)*6+Color.blue(fill))>1600 || colors==null && active)night else white,true)
+                val fill=colors?.get(i)?.let{Color.parseColor(it)} ?: if(active)highlight else if(day)0x0f162441 else 0x11ffffff
+                val foreground=when{
+                    colors!=null -> if(Color.red(fill)*3+Color.green(fill)*6+Color.blue(fill)>1450)night else white
+                    active -> onHighlight
+                    else -> ink
+                }
+                val v=label(if(colors!=null && active)"✓" else name,if(colors==null)15 else 23,foreground,true)
                 button(v,fill,13){act(i)}
                 bar.addView(v,LinearLayout.LayoutParams(0,-1,1f).apply{leftMargin=dp(6)})
             }
@@ -1112,8 +1114,16 @@ class MainActivity:Activity(){
             row(title,choices,if(on(key))1 else 0){put(key,(it==1).toString());render()}
         }
         val palette=listOf("#328AFF","#12B9BD","#29A56B","#B388FF","#E4464B","#F49B38","#EBEFF5","#555F73","#1D232D")
-        val layouts=listOf("Dark","Light","Wide")
-        row("Home layout",layouts,layouts.indexOf(get("layout","Dark"))){put("layout",layouts[it]);render()}
+        row("Appearance",listOf("Dark","Light"),if(day)1 else 0){
+            appearance=appearance.copy(light=it==1)
+            put("appearance",if(day)"Light" else "Dark")
+            render()
+        }
+        row("Home layout",listOf("Standard","Wide"),if(appearance.wide)1 else 0){
+            appearance=appearance.copy(wide=it==1)
+            put("format",if(appearance.wide)"Wide" else "Standard")
+            render()
+        }
         row("OBD2 diagnostics",listOf("Off","On"),if(enabled)1 else 0){setDiagnostics(it==1)}
         row("GPS",listOf("Off","Automatic","Check GPS"),if(on("noGPS"))0 else 1){
             if(it==2){
@@ -1143,11 +1153,11 @@ class MainActivity:Activity(){
         }
         if(enabled){
             row("OBD connection",listOf(mode,"Choose source")){sources()}
-            val hints=Switch(this).apply{
+            val hints=Switch(widgetContext).apply{
                 setTextSize(TypedValue.COMPLEX_UNIT_PX,17*scale)
-                setTextColor(white)
+                setTextColor(ink)
                 setPadding(dp(18),0,dp(16),0)
-                background=box(0x12ffffff,17)
+                background=box(card,17)
                 setOnCheckedChangeListener { _,checked ->
                     if(isEnabled && checked==on("noEco"))put("noEco",(!checked).toString())
                 }
@@ -1208,10 +1218,10 @@ class MainActivity:Activity(){
         }
         row("Dock apps",(1..3).map{shortcut(it)?.name?:if(it==3)"Maps" else "Slot $it"}){pick(it+1)}
         row("Default launcher",listOf("Android Home settings")){open(Intent(Settings.ACTION_HOME_SETTINGS))}
-        row("C1 Drive   2.4.1",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
+        row("C1 Drive   2.4.2",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
     }
     private fun info(title:String,message:String){
-        AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show()
+        dialogBuilder().setTitle(title).setMessage(message).setPositiveButton("OK",null).show()
     }
     private val guides by lazy{JSONObject(assets.open("guides.json").bufferedReader().use{it.readText()})}
     private fun guide(i:Int){
@@ -1226,13 +1236,13 @@ class MainActivity:Activity(){
         val x=left
         val i=graphIndex
         panel(x,87,856,395)
-        val chooser=txt(names[i]+"  ▾",x+16,100,228,55,18,white,true,Gravity.CENTER)
-        button(chooser,0x21ffffff){choose("Reading",names){graphIndex=it;render()}}
-        val v=txt("",x+262,100,300,55,24,accent,true)
-        button(txt("Reading guide",x+633,100,204,55,16,white,true,Gravity.CENTER),0x21ffffff){guide(i)}
-        val chart=Chart(this,accent)
+        val chooser=txt(names[i]+"  ▾",x+16,100,228,55,18,ink,true,Gravity.CENTER)
+        button(chooser,mutedButton){choose("Reading",names){graphIndex=it;render()}}
+        val v=txt("",x+262,100,300,55,24,highlight,true)
+        button(txt("Reading guide",x+633,100,204,55,16,ink,true,Gravity.CENTER),mutedButton){guide(i)}
+        val chart=Chart(this,highlight).apply{light=day}
         place(chart,x+28,164,800,250)
-        val foot=txt("",x+25,419,800,51,16,pale)
+        val foot=txt("",x+25,419,800,51,16,secondary)
         updates.add{
             v.text=value(i)+" "+units[i]
             chart.values=history.map{if(i==0 && on("mph"))it[i]*.621371 else it[i]}
@@ -1246,21 +1256,21 @@ class MainActivity:Activity(){
     private fun faults(){
         val x=left
         panel(x,88,856,392)
-        val heading=txt("Stored diagnostic codes",x+22,103,480,53,22,white,true)
-        val output=label("",18,pale).apply{isSingleLine=false;gravity=Gravity.LEFT}
-        place(ScrollView(this).apply{addView(output)},x+22,174,807,212)
+        val heading=txt("Stored diagnostic codes",x+22,103,480,53,22,ink,true)
+        val output=label("",18,secondary).apply{isSingleLine=false;gravity=Gravity.LEFT}
+        place(ScrollView(widgetContext).apply{addView(output)},x+22,174,807,212)
         val dictionary=JSONObject(assets.open("dictionary.json").bufferedReader().use{it.readText()})
         updates.add{
             heading.text=if(mode=="Simulator")"Simulated codes" else "Stored diagnostic codes"
             val message=codes?.joinToString("\n\n"){it+"     "+dictionary.optString(it,"See workshop documentation")}
             output.text=when(message){null->"Run a scan with the ignition on.";""->"No stored codes reported.";else->message}
         }
-        button(txt("Read codes",x+22,399,192,60,17,night,true,Gravity.CENTER),accent){
+        button(txt("Read codes",x+22,399,192,60,17,onHighlight,true,Gravity.CENTER),highlight){
             if(!live)sources() else if(mode=="Simulator"){codes=if(hot)listOf("P0217") else emptyList();render()}else adapter?.request="03"
         }
-        button(txt("Clear codes",x+230,399,192,60,17,warning,true,Gravity.CENTER),0x24ff8266){
+        button(txt("Clear codes",x+230,399,192,60,17,appearance.danger,true,Gravity.CENTER),if(day)0x1af34224 else 0x24ff8266){
             if(!live)return@button sources()
-            AlertDialog.Builder(this).setTitle("Clear stored codes?").setMessage("Park with ignition on and engine off. Clearing also resets freeze frames and emissions readiness. It does not repair faults.")
+            dialogBuilder().setTitle("Clear stored codes?").setMessage("Park with ignition on and engine off. Clearing also resets freeze frames and emissions readiness. It does not repair faults.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Clear"){_,_->
                     if(mode=="Simulator"){codes=emptyList();hot=false;render()}else adapter?.request="04"
                 }.show()

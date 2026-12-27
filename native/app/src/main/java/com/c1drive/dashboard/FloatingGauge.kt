@@ -2,7 +2,6 @@ package com.c1drive.dashboard
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -59,7 +58,7 @@ class FloatingGauge(private val context: Context, private val pulse: () -> Unit)
 
     @SuppressLint("ClickableViewAccessibility")
     @Suppress("DEPRECATION")
-    fun show(accent: String, hours12: Boolean, diagnostics:Boolean) {
+    internal fun show(tint:Int, hours12:Boolean, diagnostics:Boolean, appearance:Appearance) {
         this.diagnostics=diagnostics
         hide()
         if (!Settings.canDrawOverlays(context)) return
@@ -67,7 +66,6 @@ class FloatingGauge(private val context: Context, private val pulse: () -> Unit)
         updated = 0
         val metrics = context.resources.displayMetrics
         fun dp(n: Int) = (n * metrics.density).toInt()
-        val tint = Color.parseColor(accent)
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                    else WindowManager.LayoutParams.TYPE_PHONE
         val lp = WindowManager.LayoutParams(dp(223), dp(79), type,
@@ -83,7 +81,7 @@ class FloatingGauge(private val context: Context, private val pulse: () -> Unit)
             gravity = Gravity.CENTER_VERTICAL
             background = GradientDrawable().apply {
                 cornerRadius = dp(20).toFloat()
-                setColor(Color.parseColor("#F20A1424"))
+                setColor(if(appearance.light)appearance.surface else 0xf20a1424.toInt())
                 setStroke(dp(1).coerceAtLeast(1), tint)
             }
             setPadding(dp(15), 0, dp(4), 0)
@@ -97,10 +95,10 @@ class FloatingGauge(private val context: Context, private val pulse: () -> Unit)
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, size)
             setSingleLine()
         }
-        main = label(23f, Color.WHITE).also { stack.addView(it) }
+        main = label(23f, appearance.text).also { stack.addView(it) }
         detail = label(13f, tint).also { stack.addView(it) }
         row.addView(stack, LinearLayout.LayoutParams(0, -1, 1f))
-        row.addView(label(25f, Color.WHITE).apply {
+        row.addView(label(25f, appearance.text).apply {
             text = "×"
             contentDescription = "Close floating dashboard"
             gravity = Gravity.CENTER

@@ -38,7 +38,11 @@ class Studio(ctx:Context,val tone:Int):View(ctx){
     }
 }
 
-class Glyph(ctx:Context,val icon:String,val color:Int):View(ctx){
+class Glyph(ctx:Context,icon:String,val color:Int):View(ctx){
+    private var icon=icon
+    fun bind(value:String){
+        if(icon!=value){ icon=value; invalidate() }
+    }
     private val pen=Paint(Paint.ANTI_ALIAS_FLAG).apply{
         style=Paint.Style.STROKE;strokeWidth=1.65f;strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND
         color=this@Glyph.color
@@ -50,6 +54,19 @@ class Glyph(ctx:Context,val icon:String,val color:Int):View(ctx){
         fun box(x:Int,y:Int,w:Int,h:Int,r:Float=2f)=c.drawRoundRect(x.toFloat(),y.toFloat(),(x+w).toFloat(),(y+h).toFloat(),r,r,pen)
         fun ring(x:Int,y:Int,r:Float)=c.drawCircle(x.toFloat(),y.toFloat(),r,pen)
         when(icon){
+            "Calculator" -> {
+                box(4,2,16,20,3f);line(8,7,16,7)
+                for(x in 8..16 step 4)for(y in 12..17 step 5)ring(x,y,.4f)
+            }
+            "Calendar" -> {box(2,5,20,17,3f);line(7,2,7,7);line(17,2,17,7);line(2,10,22,10);line(7,15,10,15)}
+            "Contacts" -> {ring(12,7,4.5f);c.drawArc(3f,14f,21f,28f,180f,180f,false,pen)}
+            "Gallery" -> {box(2,3,20,18,3f);ring(8,9,2f);line(5,21,15,11);line(15,11,22,18)}
+            "Messages" -> {box(2,3,20,15,4f);line(6,18,6,22);line(6,22,12,18);line(7,9,17,9);line(7,13,13,13)}
+            "Mail" -> {box(2,5,20,15,3f);line(3,7,12,14);line(12,14,21,7)}
+            "Browser" -> {ring(12,12,10f);c.drawOval(8f,2f,16f,22f,pen);line(2,12,22,12)}
+            "Search" -> {ring(10,10,7.5f);line(16,16,22,22)}
+            "Video" -> {box(2,4,20,16,3f);line(10,9,10,15);line(10,9,15,12);line(10,15,15,12)}
+            "Projection" -> {box(2,3,20,15,3f);line(8,22,16,22);line(12,18,12,22);line(8,13,12,8);line(12,8,16,13)}
             "Road" -> {line(7,3,3,21);line(17,3,21,21);line(12,4,12,8);line(12,13,12,19)}
             "Expand" -> {line(5,19,18,6);line(7,6,18,6);line(18,6,18,17)}
             "Media" -> {line(3,10,3,15);line(7,6,7,18);line(12,2,12,22);line(17,8,17,16);line(21,10,21,14)}
@@ -106,7 +123,15 @@ class Glyph(ctx:Context,val icon:String,val color:Int):View(ctx){
                 },pen)
                 ring(12,9,3f)
             }
-            else -> {box(3,3,18,18,5f);line(8,12,16,12);line(12,8,12,16)}
+            else -> {
+                box(2,2,20,20,5f)
+                if(icon.startsWith("Initial")){
+                    pen.style=Paint.Style.FILL
+                    pen.textAlign=Paint.Align.CENTER
+                    pen.textSize=13f
+                    c.drawText(icon,7,icon.length,12f,12f-(pen.ascent()+pen.descent())/2,pen)
+                }else{line(8,12,16,12);line(12,8,12,16)}
+            }
         }
         pen.style=Paint.Style.STROKE;pen.strokeWidth=1.65f
     }
@@ -127,11 +152,11 @@ class Chart(ctx:Context,val accent:Int):View(ctx){
             val v=(values.lastOrNull() ?:0.0).toFloat()
             val r=RectF(.06f*w,.08f*h,.94f*w,1.91f*h)
             c.drawArc(r,190f,160f,false,pen)
-            pen.color=if(v>5500)warning else accent
+            pen.color=if(v>5500)Appearance(light,false).danger else accent
             c.drawArc(r,190f,160f*(v/7000f).coerceIn(0f,1f),false,pen)
             return
         }
-        pen.strokeWidth=1f;pen.color=0x30ffffff
+        pen.strokeWidth=1f;pen.color=if(light)0x30182339 else 0x30ffffff
         for(i in 1..4)c.drawLine(0f,h*i/5,w,h*i/5,pen)
         pen.strokeWidth=3f;pen.color=accent
         var start=true

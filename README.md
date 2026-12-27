@@ -1,4 +1,4 @@
-# C1 Drive 2.4.1
+# C1 Drive 2.4.2
 
 I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive**. It started with my own Citroën C1 and a simple goal of making an aftermarket Android screen feel like it came with the car.
 
@@ -6,15 +6,15 @@ I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive*
 
 C1 Drive is a native Kotlin home screen and OBD2 dashboard for Android 6+ head units. The launcher works offline with no adapter, account or Bluetooth connection. The app requests no internet permission.
 
-[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.4.1/C1-Drive-2.4.1.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.4.1)
+[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.4.2/C1-Drive-2.4.2.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.4.2)
 
 ![Citroën C1 offline home](docs/screenshots/native-home.png)
 
 [Compare all nine vehicle colors](#vehicle-colors)
 
-The status strip is read-only so Android can use the top edge. Controls, Settings and Prefs are in the bottom dock. **Dark** is the default home layout. Select **Prefs → Home layout** for **Light** or **Wide**. With diagnostics off, Dark and Light center the car on a softly lit background between GPS speed and trip totals. Long-press any of the three dock shortcuts to change its app, or use **Prefs → Dock apps**. The optional CarPlay or Android Auto button has its own assignment. Tap **3D** to return to the high-resolution front three-quarter view with satin paint, dark glass and soft contact shadows. Tap **Side** for the full side profile. **Wide** retains the original panoramic layout.
+The status strip is read-only so Android can use the top edge. Controls, Settings and Prefs are in the bottom dock. **Prefs → Appearance** switches the whole launcher between **Light** and **Dark**. Select **Standard** or **Wide** separately under **Prefs → Home layout**. Upgrading keeps your old selection. New installations start in Dark. With diagnostics off, Dark and Light center the car on a softly lit background between GPS speed and trip totals. Long-press any of the three dock shortcuts to change its app, or use **Prefs → Dock apps**. The optional CarPlay or Android Auto button has its own assignment. Tap **3D** to return to the high-resolution front three-quarter view with satin paint, dark glass and soft contact shadows. Tap **Side** for the full side profile. **Wide** retains the original panoramic layout.
 
-Turning on **Prefs → OBD2 diagnostics** restores the split dashboard in Dark and Light. Connecting an adapter or starting the simulator replaces the trip panel with live readings. Other pages keep the dark theme.
+Turning on **Prefs → OBD2 diagnostics** restores the split dashboard in Dark and Light. Connecting an adapter or starting the simulator replaces the trip panel with live readings. Preferences, Controls, Apps, trips, diagnostics, dialogs and the floating overlay follow the selected appearance. The **Settings** shortcut opens Android system settings, which use the radio’s own theme.
 
 ## See it in motion
 
@@ -57,7 +57,7 @@ Choose **Prefs → Paint** to change the car. **Background → Match car** follo
 
 ## Speed and trips
 
-**No GPS on the radio?** Choose **Prefs → GPS → Off**. This stops GPS updates. With no active diagnostics source, all three layouts hide speed, GPS gear suggestions and trips. Select **Static** or **Road** on the home screen. Set **Prefs → Road pace** from 1 to 5. Road returns to the 3D front view and animates the wheels and scenery only. It never writes speed or mileage. Live OBD or the simulator takes over when connected.
+**No GPS on the radio?** Choose **Prefs → GPS → Off**. This stops GPS updates. With no active diagnostics source, both layouts hide speed, GPS gear suggestions and trips. Select **Static** or **Road** on the home screen. Set **Prefs → Road pace** from 1 to 5. Road returns to the 3D front view and animates the wheels and scenery only. It never writes speed or mileage. Live OBD or the simulator takes over when connected.
 
 | Static without GPS | Road without GPS |
 |---|---|
@@ -84,13 +84,16 @@ Screenshots use a 1024 × 600 Android emulator and injected GPS readings.
 4. Tap **Maps** to open your installed maps app. Hold the shortcut to select another app or restore the default. Existing custom assignments are preserved. In **Prefs**, choose the shortcut side, vehicle, door count and paint. **Time format → 12-hour · AM/PM** changes the home clock, status clock and floating clock. The backdrop and controls follow the paint unless you pick a separate theme color. Drag the vehicle to orbit or select a view. Fixed side mode locks the view. Tap **3D** (or **Reset** in Wide and diagnostics) to return to the default camera.
 5. The optional floating clock (a gauge with diagnostics enabled) needs Android's display-over-other-apps permission. It follows the primary shortcut until dismissed or you return home.
 
-![C1 Drive Preferences](docs/screenshots/native-preferences.png)
+| Preferences in Light | Preferences in Dark |
+| --- | --- |
+| ![Light preferences](docs/screenshots/preferences-light.png) | ![Dark preferences](docs/screenshots/native-preferences.png) |
+| ![Light app drawer](docs/screenshots/apps-light.png) | ![Dark app drawer](docs/screenshots/apps-dark.png) |
 
 ## Media and controls
 
 Use the Music card for previous, play/pause and next. Tap its title to open your player, or hold it to assign one. Android dispatches media keys to the active player. **Controls → Track info** offers optional notification access for compatible media sessions. Android grants broad access, but C1 Drive only uses media session information and does not read or save notifications. If the Bluetooth receiver shares album art through Android, the Music card displays it offline. Players that share only text still show the track without a cover. Firmware radios and phone projection may handle their own controls.
 
-**Controls** also has volume, launcher brightness, night dimming, Wi-Fi and Bluetooth settings, and track information access. Use **Apps** to open other installed software.
+**Controls** also has volume, launcher brightness, screen dimming, Wi-Fi and Bluetooth settings, and track information access. Use **Apps** to open other installed software. The app drawer and dock share monochrome icons that follow the selected theme. Unrecognized apps use their first letter or number.
 
 ## Diagnostics
 
