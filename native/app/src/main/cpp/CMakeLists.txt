@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.22)
+project(c1render LANGUAGES CXX)
+add_library(c1render SHARED renderer.cpp)
+target_compile_features(c1render PRIVATE cxx_std_17)
+target_compile_options(c1render PRIVATE -Wall -Wextra -fno-exceptions -fno-rtti)
+target_link_options(c1render PRIVATE "-Wl,-z,max-page-size=16384")
+target_link_libraries(c1render android jnigraphics EGL GLESv2 log)

@@ -2,7 +2,7 @@ package com.c1drive.dashboard
 
 import android.content.Context
 import android.graphics.*
-import android.os.SystemClock
+import android.view.Choreographer
 import android.view.View
 import kotlin.math.*
 
@@ -24,14 +24,46 @@ internal class DriveRoad(context:Context,private val motion:Motion,private val l
         return wheels
     }
     private var metres=0.0
-    private val redraw=Runnable{invalidate()}
+    private val pacer=FramePacer(context.renderBudget().fps)
+    private var pending=false
+    private val frame=object:Choreographer.FrameCallback {
+        override fun doFrame(time:Long){
+            pending=false
+            if(!isShown || fps==0 || windowVisibility!=VISIBLE)return
+            if(pacer.due(time,fps)){
+                if(previous!=0L)metres=(metres+(time-previous).coerceIn(0,120000000)*speed/3.6e9)%96
+                previous=time
+                wheels.update(metres)
+                invalidate()
+            }
+            schedule()
+        }
+    }
+    private fun schedule(){
+        if(!pending && fps!=0 && isShown && windowVisibility==VISIBLE){
+            pending=true
+            Choreographer.getInstance().postFrameCallback(frame)
+        }
+    }
+    private fun stop(){
+        if(pending)Choreographer.getInstance().removeFrameCallback(frame)
+        pending=false
+        previous=0L
+        pacer.reset()
+    }
+    override fun onDetachedFromWindow(){stop();super.onDetachedFromWindow()}
+    override fun onWindowVisibilityChanged(visibility:Int){
+        super.onWindowVisibilityChanged(visibility)
+        if(visibility==VISIBLE)schedule() else stop()
+    }
+    override fun onAttachedToWindow(){super.onAttachedToWindow();schedule()}
     private var speed=0.0
     private var previous=0L
-    private var delay=0L
+    private var fps=0
     private var minute=-1L
     private var located=false
     private var sun=Sun(.5f,1f,true)
-    private val periods=longArrayOf(0,50,42,36,33,30)
+    private val rates=intArrayOf(0,20,24,30,45,60)
     fun update(kmh:Double,latitude:Double?,longitude:Double?){
         requestedSpeed=kmh
         val now=System.currentTimeMillis()/60000
@@ -44,26 +76,20 @@ internal class DriveRoad(context:Context,private val motion:Motion,private val l
     }
     private fun syncMotion(){
         val kmh=alignedRoadSpeed(displayed,requestedSpeed)
-        val next=periods[motion.band(kmh)]
-        speed=if(next==0L)0.0 else kmh
-        if(next!=delay){
-            removeCallbacks(redraw)
-            previous=SystemClock.uptimeMillis()
-            delay=next
+        val next=rates[motion.band(kmh)]
+        speed=if(next==0)0.0 else kmh
+        if(next!=fps){
+            stop()
+            fps=next
             invalidate()
         }
+        schedule()
     }
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){scene=DriveScene(w,h,light)}
     override fun onDraw(c:Canvas){
-        if(delay==0L || !isShown)return
-        val now=SystemClock.uptimeMillis()
-        metres=(metres+(now-previous).coerceIn(0,120)*speed/3600)%96
-        previous=now
+        if(fps==0 || !isShown)return
         canvas=c
         scene?.draw(this,metres,sun)
-        wheels.update(metres)
-        removeCallbacks(redraw)
-        postOnAnimationDelayed(redraw,delay-16)
     }
     private val tree=Path()
     override fun triangle(x:Float,base:Float,r:Float,height:Float,color:Int){

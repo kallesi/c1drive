@@ -166,6 +166,10 @@ class MainActivity:Activity(){
         handler.removeCallbacks(tick)
         super.onPause()
     }
+    override fun onTrimMemory(level:Int){
+        super.onTrimMemory(level)
+        if(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)CarView.trim()
+    }
     override fun onDestroy(){
         scanStop?.invoke();usbReceiver?.let{unregisterReceiver(it)}
         adapter?.let{a->workers.execute{a.close()}}
@@ -275,6 +279,10 @@ class MainActivity:Activity(){
     private val roadLevel get()=get("roadLevel","3").toIntOrNull()?.coerceIn(1,5)?:3
     private fun chooseScene(road:Boolean){
         put("manualRoad",road.toString())
+        if(page=="Drive" && (!road || (preset=="Reset" && !on("lite")))){
+            updates.forEach{it()}
+            return
+        }
         if(road){
             preset="Reset"
             put("lite","false")
@@ -292,6 +300,17 @@ class MainActivity:Activity(){
                 if(!selected)ink else if(day)white else night,true,Gravity.CENTER)
             v.isSelected=selected
             button(v,fill,18){chooseScene(i==1)}
+            updates.add{
+                val active=on("manualRoad")== (i==1)
+                if(v.isSelected!=active){
+                    v.isSelected=active
+                    v.background=box(if(active)highlight else if(day)0x13000000 else 0x19ffffff,18)
+                    v.setTextColor(if(!active)ink else if(day)white else night)
+                    v.scaleX=.94f;v.scaleY=.94f
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(220)
+                        .setInterpolator(android.view.animation.OvershootInterpolator(1.3f)).start()
+                }
+            }
         }
     }
     private fun sceneClock(){
@@ -715,7 +734,12 @@ class MainActivity:Activity(){
                         l.setTextColor(if(k==i)highlight else ink)
                         if(hero)l.background=box(if(k==i)active else 0,24)
                     }
-                    pose();updates.forEach{it()}
+                    v.scaleX=.93f;v.scaleY=.93f
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(230)
+                        .setInterpolator(android.view.animation.OvershootInterpolator(1.3f)).start()
+                    model.transition(if(preset=="Reset")drivePose(vehicle,doors,paint)
+                        else Pose(yaw,pitch,vehicle,doors,paint))
+                    updates.forEach{it()}
                 }
             }
         }else button(txt("View 3D",if(hero)405 else if(compact)135 else x+offset+140,y,190,54,16,ink,true,Gravity.CENTER),0x55162332,26){put("lite","false");render()}
@@ -1168,6 +1192,11 @@ class MainActivity:Activity(){
         }
         row("Theme color",palette.map{""},palette.indexOf(get("theme")),palette){put("theme",palette[it]);render()}
         if(!manualScene || enabled)toggle("Speed units","mph",listOf("km/h","mph"))
+        row("3D renderer",listOf("Auto · GPU","Software"),if(on("software"))1 else 0){
+            put("software",(it==1).toString())
+            CarView.trim()
+            render()
+        }
         row("Vehicle view",listOf("Interactive 3D","Fixed side"),if(on("lite"))1 else 0){
             put("lite",(it==1).toString())
             if(it==1)put("manualRoad","false")
@@ -1179,7 +1208,7 @@ class MainActivity:Activity(){
         }
         row("Dock apps",(1..3).map{shortcut(it)?.name?:if(it==3)"Maps" else "Slot $it"}){pick(it+1)}
         row("Default launcher",listOf("Android Home settings")){open(Intent(Settings.ACTION_HOME_SETTINGS))}
-        row("C1 Drive   2.3.1",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
+        row("C1 Drive   2.4.0",listOf("About & credits")){info("C1 Drive","Independent launcher for C1, Aygo and 107. No manufacturer affiliation or endorsement. Vehicle trademarks belong to their owners. Historic marque artwork via Carlogos.org.\n\nC1 mesh by 3DDomino, Sketchfab, CC BY 4.0. Adapted geometry, materials and profiles.\n\nUse the factory instruments. Configure only when parked.")}
     }
     private fun info(title:String,message:String){
         AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show()

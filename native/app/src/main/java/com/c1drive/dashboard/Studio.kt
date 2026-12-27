@@ -164,10 +164,29 @@ class Showroom(ctx:Context, private val tone:Int, private val day:Boolean, priva
 
 class SpeedLine(ctx:Context,private val accent:Int,private val day:Boolean):View(ctx){
     private val pen=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeCap=Paint.Cap.ROUND}
-    private var speed=0
+    private var speed=0f
+    private var target=-1
+    private var animator:android.animation.ValueAnimator?=null
+    override fun onDetachedFromWindow(){
+        animator?.cancel()
+        super.onDetachedFromWindow()
+    }
     fun update(value:Double){
         val next=if(value.isFinite())value.roundToInt().coerceIn(0,160) else 0
-        if(next!=speed){speed=next;invalidate()}
+        if(target==next)return
+        animator?.cancel()
+        if(target<0 || !value.isFinite() || next==0){
+            speed=next.toFloat()
+            invalidate()
+        }else{
+            animator=android.animation.ValueAnimator.ofFloat(speed,next.toFloat()).apply{
+                duration=155
+                interpolator=android.view.animation.DecelerateInterpolator()
+                addUpdateListener{speed=it.animatedValue as Float;invalidate()}
+                start()
+            }
+        }
+        target=next
     }
     override fun onDraw(canvas:Canvas){
         val mid=height*.5f

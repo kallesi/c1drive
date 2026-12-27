@@ -5,6 +5,11 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.view.View
+import android.animation.ValueAnimator
+import android.view.Choreographer
+import android.util.LruCache
+import android.os.Handler
+import android.os.Looper
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import java.util.concurrent.Executors
@@ -16,9 +21,60 @@ class CarView(context: android.content.Context) : View(context) {
     companion object {
         private val worker = Executors.newSingleThreadExecutor()
         private var renderer: Rasterizer? = null
-        private data class Key(val pose:Pose,val width:Int,val height:Int,val dragging:Boolean)
+        private data class Key(val pose:Pose,val width:Int,val height:Int,val dragging:Boolean,val software:Boolean)
         private data class Frame(val key:Key,val body:Bitmap)
-        private var cached: Frame? = null
+        private val frames=object:LruCache<Key,Frame>(5*1024*1024){
+            override fun sizeOf(key:Key,value:Frame)=value.body.allocationByteCount
+        }
+        fun trim(){
+            frames.evictAll()
+            worker.execute{renderer=null;NativeCar.clear()}
+        }
+        private val main=Handler(Looper.getMainLooper())
+    }
+    private val software=context.getSharedPreferences("drive2",0).getString("software","false")=="true"
+    private val limits=context.renderBudget()
+    private var preview=limits.preview
+    private var animator:ValueAnimator?=null
+    private var scheduled=false
+    private val pacer=FramePacer(limits.fps)
+    private val vsync=object:Choreographer.FrameCallback{
+        override fun doFrame(time:Long){
+            scheduled=false
+            if(!isAttachedToWindow)return
+            if(pacer.due(time,limits.fps))render() else schedule()
+        }
+    }
+    private fun schedule(){
+        if(!scheduled && !busy && isAttachedToWindow){
+            scheduled=true
+            Choreographer.getInstance().postFrameCallback(vsync)
+        }
+    }
+    fun transition(end:Pose){
+        animator?.cancel()
+        val start=displayedPose
+        if(start==null || start==end || software){
+            request(end)
+            return
+        }
+        animator=ValueAnimator.ofFloat(0f,1f).apply{
+            duration=340
+            interpolator=android.view.animation.AccelerateDecelerateInterpolator()
+            addUpdateListener{
+                val t=it.animatedValue as Float
+                pose=cameraFrame(start,end,t)
+                dragging=t<1f
+                if(dragging)schedule() else render()
+            }
+            start()
+        }
+    }
+    override fun onDetachedFromWindow(){
+        animator?.cancel()
+        Choreographer.getInstance().removeFrameCallback(vsync)
+        scheduled=false
+        super.onDetachedFromWindow()
     }
     private var pose: Pose? = null
     private var frame: Frame? = null
@@ -30,9 +86,10 @@ class CarView(context: android.content.Context) : View(context) {
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
 
     fun request(next: Pose, moving:Boolean=false) {
+        animator?.cancel()
         dragging=moving
         pose = next
-        render()
+        if(moving)schedule() else render()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) = render()
@@ -49,21 +106,30 @@ class CarView(context: android.content.Context) : View(context) {
         val w = width
         val h = height
         if (busy || w < 1 || h < 1 || !isAttachedToWindow) return
-        val key=Key(state,w,h,dragging)
-        cached?.takeIf{it.key==key}?.let{frame=it;invalidate();onFrameReady?.invoke();return}
+        val key=Key(state,w,h,dragging,software)
+        if(frame?.key==key)return
+        frames.get(key)?.let{frame=it;invalidate();onFrameReady?.invoke();return}
         busy = true
         val assets=context.applicationContext.assets
+        val size=preview
         worker.execute {
-            val engine = renderer ?: Rasterizer{assets.open(it)}.also { renderer = it }
-            val scale=min(1f,(if(key.dragging)480f else 544f)/max(w,h))
+            val started=System.nanoTime()
+            fun bitmap(width:Int,height:Int):Bitmap{
+                if(!software)NativeCar.image(assets,state,width,height)?.let{return it}
+                if(renderer==null)android.util.Log.i("C1Render","Using Kotlin rasterizer")
+                val engine=renderer ?: Rasterizer{assets.open(it)}.also{renderer=it}
+                return engine.bitmap(state,width,height)
+            }
+            val scale=min(1f,(if(key.dragging)size.toFloat() else 544f)/max(w,h))
             val rw=max(1,(w*scale).roundToInt())
             val rh=max(1,(h*scale).roundToInt())
-            val image=if(key.dragging)engine.bitmap(state,rw,rh) else {
-                val large=engine.bitmap(state,2*rw,2*rh)
+            val image=if(key.dragging)bitmap(rw,rh) else {
+                val large=bitmap(2*rw,2*rh)
                 Bitmap.createScaledBitmap(large,rw,rh,true).also{large.recycle()}
             }
             val next=Frame(key,image)
-            post {
+            val elapsed=System.nanoTime()-started
+            main.post {
                 busy = false
                 // A preset change can overtake a slow render. Keep drag previews flowing,
                 // but never publish a superseded camera frame after a preset tap.
@@ -72,11 +138,22 @@ class CarView(context: android.content.Context) : View(context) {
                     render()
                     return@post
                 }
-                cached = next
+                if(key.dragging){
+                    val target=1_000_000_000L/limits.fps
+                    preview=when {
+                        elapsed>target -> max(240,preview-48)
+                        elapsed<target/2 -> min(limits.preview,preview+12)
+                        else -> preview
+                    }
+                }else{
+                    val bytes=limits.cacheMb*1024*1024
+                    if(frames.maxSize()!=bytes)frames.resize(bytes)
+                    frames.put(key,next)
+                }
                 frame = next
                 onFrameReady?.invoke()
                 invalidate()
-                if (state != pose || w != width || h != height || key.dragging!=dragging) render()
+                if(state!=pose || key.dragging!=dragging)schedule()
             }
         }
     }

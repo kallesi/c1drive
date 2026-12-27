@@ -1,4 +1,4 @@
-# C1 Drive 2.3.1
+# C1 Drive 2.4.0
 
 I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive**. It started with my own Citroën C1 and a simple goal of making an aftermarket Android screen feel like it came with the car.
 
@@ -6,7 +6,7 @@ I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive*
 
 C1 Drive is a native Kotlin home screen and OBD2 dashboard for Android 6+ head units. The launcher works offline with no adapter, account or Bluetooth connection. The app requests no internet permission.
 
-[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.3.1/C1-Drive-2.3.1.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.3.1)
+[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.4.0/C1-Drive-2.4.0.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.4.0)
 
 ![Citroën C1 offline home](docs/screenshots/native-home.png)
 
@@ -120,9 +120,13 @@ Tap a reading for offline guidance referencing the 2010 C1 handbook. Gear and sh
 
 [Dealership pilot checklist](docs/deployment.md) covers installation, hardware testing, signing and handover.
 
+## Animation and memory
+
+Camera changes follow the shortest rotation. Road motion waits for the matching 3D frame. Speed numbers change immediately while the speed bar eases to its new value. The car stays cached while the wheels and scenery move. Low-memory devices target up to 24 frames per second with a 3 MiB car cache. A typical 2 GB unit targets 30 with 5 MiB. Larger units target 60 with 8 MiB. These are scheduling limits for preview frames and road motion. Actual rates depend on the radio, driver and display. Cache limits exclude the displayed bitmap, GPU resources and temporary render buffers.
+
 ## Build the native app
 
-Open `native/` in Android Studio or use the checked-in Gradle wrapper with JDK 17 and Android SDK 34.
+Open `native/` in Android Studio or use the checked-in Gradle wrapper with JDK 17, Android SDK 34, NDK 26.1.10909125 and CMake 3.22.1.
 
 ```sh
 cd native
@@ -131,7 +135,7 @@ cd native
 
 Output is `native/app/build/outputs/apk/release/app-release.apk`. Distribution builds use the existing development signing certificate for upgrade compatibility. A local build uses the local debug key unless you provide the original signing key. Keys are excluded from Git.
 
-The [Android app](native/) is written entirely in Kotlin. It uses Android Views, Canvas and an on-demand CPU rasterizer with a single cached frame. Dark, Light, Wide and compact diagnostics all use the [credited C1 mesh](ATTRIBUTION.md) with the Trip camera, satin materials and contact shadows. Parked and moving views share the same cached body. Only the road and wheels animate when speed changes. Manual camera views use the same mesh at up to 480 pixels across during dragging, followed by a supersampled render up to 1088 pixels across on release. The APK excludes the former studio images. Offline guides and vehicle data ship with the APK. The optional offline [asset tools](native/tools/) are only needed to regenerate vehicle assets.
+The [Android app](native/) uses Kotlin for Android Views, Canvas, diagnostics and scheduling. A C++ renderer draws the car with OpenGL ES 2.0 on a background worker. Geometry stays in GL buffers across frames. Completed views use a bounded bitmap cache. **Prefs → 3D renderer → Software** selects the original Kotlin renderer. Automatic mode falls back on library, EGL, shader or readback errors. Dark, Light, Wide and compact diagnostics all use the [credited C1 mesh](ATTRIBUTION.md) with the Trip camera, satin materials and contact shadows. Parked and moving views share the same cached body. Only the road and wheels animate when speed changes. Manual camera views use the same mesh at up to 480 pixels across during dragging, followed by a supersampled render up to 1088 pixels across on release. The APK excludes the former studio images. Offline guides and vehicle data ship with the APK. The optional offline [asset tools](native/tools/) are only needed to regenerate vehicle assets.
 
 Independent project. See [model and trademark credits](ATTRIBUTION.md).
 
