@@ -1,0 +1,21 @@
+name: Publish verified C1 Drive 2.4.0
+on:
+  push:
+    branches: [release-assets-2.4.0]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify and publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo 'bd9bc96fd6b36a3e7f347ff74de85ea3ca238ed166f285aeaca670f4c6a4129f  C1-Drive-2.4.0.apk' | sha256sum -c -
+          sha256sum -c C1-Drive-2.4.0.apk.sha256
+          gh release upload v2.4.0 C1-Drive-2.4.0.apk C1-Drive-2.4.0.apk.sha256 --repo kallesi/c1drive
+          gh release edit v2.4.0 --draft=false --repo kallesi/c1drive
