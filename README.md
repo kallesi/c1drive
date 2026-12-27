@@ -1,4 +1,4 @@
-# C1 Drive 2.4.2
+# C1 Drive 2.4.3
 
 I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive**. It started with my own Citroën C1 and a simple goal of making an aftermarket Android screen feel like it came with the car.
 
@@ -6,7 +6,7 @@ I built C1 Drive as the minimum viable product (MVP) for my business, **C1Drive*
 
 C1 Drive is a native Kotlin home screen and OBD2 dashboard for Android 6+ head units. The launcher works offline with no adapter, account or Bluetooth connection. The app requests no internet permission.
 
-[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.4.2/C1-Drive-2.4.2.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.4.2)
+[**Download the APK**](https://github.com/kallesi/c1drive/releases/download/v2.4.3/C1-Drive-2.4.3.apk) · [Release and checksum](https://github.com/kallesi/c1drive/releases/tag/v2.4.3)
 
 ![Citroën C1 offline home](docs/screenshots/native-home.png)
 
@@ -93,7 +93,7 @@ Screenshots use a 1024 × 600 Android emulator and injected GPS readings.
 
 Use the Music card for previous, play/pause and next. Tap its title to open your player, or hold it to assign one. Android dispatches media keys to the active player. **Controls → Track info** offers optional notification access for compatible media sessions. Android grants broad access, but C1 Drive only uses media session information and does not read or save notifications. If the Bluetooth receiver shares album art through Android, the Music card displays it offline. Players that share only text still show the track without a cover. Firmware radios and phone projection may handle their own controls.
 
-**Controls** also has volume, launcher brightness, screen dimming, Wi-Fi and Bluetooth settings, and track information access. Use **Apps** to open other installed software. The app drawer and dock share monochrome icons that follow the selected theme. Unrecognized apps use their first letter or number.
+**Controls** also has volume, launcher brightness, screen dimming, Wi-Fi and Bluetooth settings, and track information access. Use **Apps** to open other installed software. The app drawer and dock share monochrome icons that follow the selected theme. For unfamiliar apps C1 Drive uses the supplied monochrome icon when available, or converts the installed artwork locally and caches the result. If no usable icon is available, a letter, number or generic symbol takes its place.
 
 ## Diagnostics
 

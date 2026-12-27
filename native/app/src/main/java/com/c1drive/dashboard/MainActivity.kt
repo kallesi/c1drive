@@ -75,7 +75,15 @@ class MainActivity:Activity(){
     private var rpmStamp=0L
     private var suggestion:Int?=null
     private val updates=mutableListOf<()->Unit>()
-    private data class App(val name:String,val id:String){ val glyph=appGlyph(name,id) }
+    private val installedIcons by lazy { InstalledIcons(packageManager) }
+    private data class App(val name:String,val id:String,val source:String){
+        val glyph=appGlyph(name,id)
+        val iconKey=if(glyph.startsWith("Initial") || glyph=="Apps") "$id@$source" else null
+    }
+    private fun bindApp(view:Glyph,app:App){
+        view.bind(app.glyph,app.iconKey)
+        app.iconKey?.let { installedIcons.bind(view,it,app.id) }
+    }
     private var apps=listOf<App>()
     private val names=listOf("Speed","Engine speed","Coolant","Battery","Load","Throttle","Intake","Short trim","Long trim")
     private val units get()=listOf(if(on("mph"))"mph" else "km/h","rpm","°C","V","%","%","°C","%","%")
@@ -155,9 +163,9 @@ class MainActivity:Activity(){
         workers.execute{
             val list=packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)
                 .filter{it.activityInfo.packageName!=packageName}.map{
-                    App(it.loadLabel(packageManager).toString(),ComponentName(it.activityInfo.packageName,it.activityInfo.name).flattenToString())
+                    App(it.loadLabel(packageManager).toString(),ComponentName(it.activityInfo.packageName,it.activityInfo.name).flattenToString(),it.activityInfo.applicationInfo.sourceDir.orEmpty())
                 }.sortedBy{it.name.lowercase()}
-            runOnUiThread{if(apps!=list){apps=list;if(page!="Drive" || primaryStyle in listOf(PrimaryStyle.APP,PrimaryStyle.TEXT) || (0..3).any{get("app$it")!=""})render()}}
+            runOnUiThread{if(!isDestroyed && apps!=list){apps=list;if(page!="Drive" || primaryStyle in listOf(PrimaryStyle.APP,PrimaryStyle.TEXT) || (0..3).any{get("app$it")!=""})render()}}
         }
     }
     override fun onPause(){
@@ -177,6 +185,7 @@ class MainActivity:Activity(){
         adapter=null
         gauge.hide()
         handler.removeCallbacksAndMessages(null)
+        installedIcons.close()
         workers.shutdown()
         super.onDestroy()
     }
@@ -214,7 +223,9 @@ class MainActivity:Activity(){
         v.setOnClickListener{act()}
     }
     private val primaryStyle get()=PrimaryStyle.restore(get("primaryStyle"),get("app0").isNotBlank())
-    private fun appIcon(i:Int,default:String,fg:Int)=Glyph(this,shortcut(i)?.glyph ?: default,fg)
+    private fun appIcon(i:Int,default:String,fg:Int)=Glyph(this,default,fg).also { view ->
+        shortcut(i)?.let { bindApp(view,it) }
+    }
     private fun shortcut(i:Int):App?{
         val id=get("app$i")
         if(id!="")return apps.find{it.id==id || ComponentName.unflattenFromString(it.id)==ComponentName.unflattenFromString(id)}
@@ -1071,7 +1082,7 @@ class MainActivity:Activity(){
                         addView(Glyph(context,a.glyph,ink),dp(40),dp(40))
                         addView(label("",15).apply{setPadding(dp(6),dp(8),dp(6),0)},-1,-2)
                     }
-                    (row.getChildAt(0) as Glyph).bind(a.glyph)
+                    bindApp(row.getChildAt(0) as Glyph,a)
                     (row.getChildAt(1) as TextView).text=a.name
                     return row
                 }

@@ -40,8 +40,17 @@ class Studio(ctx:Context,val tone:Int):View(ctx){
 
 class Glyph(ctx:Context,icon:String,val color:Int):View(ctx){
     private var icon=icon
-    fun bind(value:String){
-        if(icon!=value){ icon=value; invalidate() }
+    private var boundKey:String?=null
+    private var mask:Bitmap?=null
+    private val destination=RectF(1f,1f,23f,23f)
+    private val ink by lazy { Paint(Paint.FILTER_BITMAP_FLAG).apply {
+        colorFilter=PorterDuffColorFilter(this@Glyph.color,PorterDuff.Mode.SRC_IN)
+    } }
+    fun bind(value:String,key:String?){
+        if(icon!=value || boundKey!=key){ icon=value; boundKey=key; mask=null; invalidate() }
+    }
+    fun showMask(key:String,image:Bitmap){
+        if(boundKey==key && mask!==image){ mask=image; invalidate() }
     }
     private val pen=Paint(Paint.ANTI_ALIAS_FLAG).apply{
         style=Paint.Style.STROKE;strokeWidth=1.65f;strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND
@@ -53,6 +62,7 @@ class Glyph(ctx:Context,icon:String,val color:Int):View(ctx){
         fun line(x:Int,y:Int,u:Int,v:Int)=c.drawLine(x.toFloat(),y.toFloat(),u.toFloat(),v.toFloat(),pen)
         fun box(x:Int,y:Int,w:Int,h:Int,r:Float=2f)=c.drawRoundRect(x.toFloat(),y.toFloat(),(x+w).toFloat(),(y+h).toFloat(),r,r,pen)
         fun ring(x:Int,y:Int,r:Float)=c.drawCircle(x.toFloat(),y.toFloat(),r,pen)
+        mask?.let { c.drawBitmap(it,null,destination,ink); return }
         when(icon){
             "Calculator" -> {
                 box(4,2,16,20,3f);line(8,7,16,7)
